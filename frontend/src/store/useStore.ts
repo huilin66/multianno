@@ -254,7 +254,6 @@ export interface AppState {
   folders: FolderData[];
   views: ViewConfig[];
   workspacePath: string | null;
-  baseWorkspacePath: string | null;
   labelFolders: string[];
   stems: string[];
   stemMetadata: Record<string, StemMetadata>; 
@@ -410,7 +409,6 @@ export const useStore = create<AppState>()(
       folders: [],
       views: [],
       workspacePath: null,
-      baseWorkspacePath: null,
       labelFolders: [],
       stems: [],
       stemMetadata: {}, 
@@ -514,7 +512,6 @@ export const useStore = create<AppState>()(
 
         set({
           projectName: meta.projectName || 'Untitled Project',
-          baseWorkspacePath: meta.activeWorkspacePath ? meta.workspacePath || null : null,
           workspacePath: meta.activeWorkspacePath || meta.workspacePath || null,
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
@@ -578,7 +575,6 @@ export const useStore = create<AppState>()(
         folders: [],
         views: [],              // 必须清空视图
         workspacePath: null,
-        baseWorkspacePath: null,
         labelFolders: [],
         stems: [],
         currentStem: null,      // 类型必须是 null 而不是 ''
@@ -623,8 +619,7 @@ export const useStore = create<AppState>()(
       updateView: (id, data) => set((state) => ({views: state.views.map(v => v.id === id ? normalizeViewCrop({ ...v, ...data }) : v)})),
       removeView: (id) => set((state) => ({ views: state.views.filter(v => v.id !== id) })),
       clearViews: () => set({ views: [] }),
-      setWorkspacePath: (path: string | null) => set(state =>
-        state.baseWorkspacePath ? { baseWorkspacePath: path } : { workspacePath: path }),
+      setWorkspacePath: (path: string | null) => set({ workspacePath: path }),
       setStems: (stems) => set({ stems: [...stems].sort(naturalStringCompare) }),
       updateStemMetadata: (stem, data) => set((state) => ({
         stemMetadata: {
@@ -1068,7 +1063,6 @@ export const useStore = create<AppState>()(
         folders: state.folders,
         views: state.views,         
         workspacePath: state.workspacePath,
-        baseWorkspacePath: state.baseWorkspacePath,
         labelFolders: state.labelFolders,
         stems: state.stems,
         sceneGroups: state.sceneGroups,
