@@ -835,6 +835,37 @@ async def load_project_meta(file_path: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/project/label-folder-stats")
+def label_folder_stats(paths: list[str], stems: list[str]):
+    known_stems = set(stems)
+    results = {}
+    for path in dict.fromkeys(paths):
+        files = matched = objects = unreadable = 0
+        try:
+            with os.scandir(path) as entries:
+                for entry in entries:
+                    name = entry.name.lower()
+                    if not name.endswith(".json") or name.endswith("_meta.json") or not entry.is_file():
+                        continue
+                    try:
+                        with open(entry.path, encoding="utf-8-sig") as handle:
+                            data = json.load(handle)
+                    except (OSError, ValueError):
+                        unreadable += 1
+                        continue
+                    if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
+                        continue
+                    files += 1
+                    matched += int(Path(entry.name).stem in known_stems)
+                    objects += len(data["shapes"])
+        except OSError:
+            logger.warning("LABEL_FOLDER_STATS_UNAVAILABLE path=%s", shorten(path))
+            results[path] = None
+            continue
+        results[path] = dict(files=files, matched=matched, objects=objects, unreadable=unreadable)
+    return results
+
+
 @router.post("/workspace/check-json")
 async def check_workspace_json(req: CheckJsonRequest):
     logger.info("WORKSPACE_CHECK_JSON_START path=%s", shorten(req.path, 1500))

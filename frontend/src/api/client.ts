@@ -98,6 +98,12 @@ export const detectAnnotationSources = (payload: {
 export const checkWorkspaceJson = (path: string) =>
   post(`${API_BASE_URL}/workspace/check-json`, { path });
 
+export type LabelFolderStats = { files: number; matched: number; objects: number; unreadable: number };
+
+export const getLabelFolderStats = (paths: string[], stems: string[], signal: AbortSignal):
+  Promise<Record<string, LabelFolderStats | null>> =>
+  post(`${API_BASE_URL}/project/label-folder-stats`, { paths, stems }, signal);
+
 export const saveAnnotation = (payload: {
   save_dir: string;
   file_name: string;

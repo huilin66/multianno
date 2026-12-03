@@ -22,6 +22,8 @@ import {
   saveProjectMeta,
   analyzeWorkspaceFolders,
   checkWorkspaceJson,
+  getLabelFolderStats,
+  type LabelFolderStats,
   detectAnnotationSources,
   importDataStream,
   inferSuffix,
@@ -160,6 +162,19 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   const workspaceStorePath = useStore(s => s.workspacePath);
   const stems = useStore(s => s.stems);
   const sceneGroups = useStore(s => s.sceneGroups);
+  const [labelStats, setLabelStats] = useState<Record<string, LabelFolderStats | null>>({});
+
+  useEffect(() => {
+    if (activeStep !== 'labels' || !labelFolders.length) return;
+    const controller = new AbortController();
+    setLabelStats({});
+    void getLabelFolderStats(labelFolders, stems, controller.signal).then(stats => {
+      if (!controller.signal.aborted) setLabelStats(stats);
+    }).catch(() => {
+      if (!controller.signal.aborted) setLabelStats(Object.fromEntries(labelFolders.map(path => [path, null])));
+    });
+    return () => controller.abort();
+  }, [activeStep, labelFolders, stems]);
   const setWorkspaceStorePath = useStore(s => s.setWorkspacePath);
 
   const updateOverallProgress = useCallback((stageIndex: number, stageCount: number, current: number, total: number) => {
@@ -1360,7 +1375,8 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               </button>
             </div>
             {labelFolders.map(path => (
-              <div key={path} className="flex items-center gap-2 rounded-lg border bg-muted/20 p-4">
+              <div key={path} className="space-y-2 rounded-lg border bg-muted/20 p-4">
+                <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
                   <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs"
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
@@ -1380,6 +1396,12 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                   }))}>
                   <Trash2 className="size-4" />
                 </Button>
+                </div>
+                <div className="border-t pt-2 text-[10px] text-muted-foreground" aria-live="polite">
+                  {labelStats[path] === undefined ? t('dataPreload.views.labelStatsLoading')
+                    : labelStats[path] === null ? t('dataPreload.views.labelStatsUnavailable')
+                    : t('dataPreload.views.labelStats', { ...labelStats[path], total: stems.length })}
+                </div>
               </div>
             ))}
             {labelFolders.length === 0 && (
