@@ -25,6 +25,10 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
 
 export function generateProjectMetaConfig(state: AppState): ProjectMetaContract {
   const { folders, views, taxonomyClasses, taxonomyAttributes, sceneGroups, classOrder } = state;
+  const mainViewLabelSource = views.find(view => view.isMain)?.labelSource;
+  const mainWorkspacePath = mainViewLabelSource && mainViewLabelSource !== 'workspace' && mainViewLabelSource !== 'none'
+    ? mainViewLabelSource
+    : state.workspacePath || '';
   const defaultCrop = { t: 0, r: 100, b: 100, l: 0 };
   const classIds = (taxonomyClasses || []).map((c) => c.id);
   const savedClassOrder = Array.isArray(classOrder) ? classOrder : [];
@@ -36,7 +40,7 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
   return {
         schemaVersion: 2,
         projectName: state.projectName || "Untitled Project",
-        workspacePath: state.workspacePath || '',
+        workspacePath: mainWorkspacePath,
         labelFolders: state.labelFolders,
         sceneGroups: sceneGroups || {},
         taxonomyClasses: taxonomyClasses || [],

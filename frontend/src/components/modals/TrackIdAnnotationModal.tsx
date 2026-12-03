@@ -2054,7 +2054,7 @@ export function TrackIdAnnotationModal({ open, initialMapOpen = false, onClose, 
             <DialogTitle className="flex min-w-0 items-center gap-2">
               <Route className="h-4 w-4 shrink-0 text-blue-600" />
               <span className="truncate">{t('trackIdWindow.title')}</span>
-              {useStore.getState().labelFolders.length > 0 && <span className="text-xs text-muted-foreground">Workspace</span>}
+              {useStore.getState().labelFolders.length > 0 && <span className="text-xs text-muted-foreground">{t('dataPreload.workspace.mainWorkspace')}</span>}
             </DialogTitle>
             <Button
               type="button"

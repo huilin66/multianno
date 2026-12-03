@@ -471,9 +471,12 @@ export function RightPanel({
       </div>
 
       {labelFolders.length > 0 && activeWorkspace && (
-        <div className="flex shrink-0 items-center gap-2 border-b px-2.5 py-1 text-[10px]" title={activeWorkspace}>
-          <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspace')}</span>
-          <span className="min-w-0 truncate font-mono text-muted-foreground">{activeWorkspace}</span>
+        <div className="flex shrink-0 items-center gap-2 border-b px-2.5 py-1 text-[10px]" title={labelFolders.join('\n')}>
+          <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspaceSet')}</span>
+          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-primary">{labelFolders.length}</span>
+          <span className="min-w-0 truncate font-mono text-muted-foreground" title={activeWorkspace}>
+            {t('dataPreload.workspace.mainWorkspace')}: {activeWorkspace}
+          </span>
         </div>
       )}
       {/* 整个下半部分包裹在一个列容器中，处理全局滚动与占比 */}
@@ -1614,7 +1617,7 @@ export function RightPanel({
                   aria-label={t('dataPreload.views.labelSource')}
                   title={sourcePath || activeWorkspace || t('dataPreload.workspace.activeWorkspace')} value={sourcePath}
                   onChange={event => setFilterSource(event.target.value)}>
-                  <option value="">{t('dataPreload.workspace.activeWorkspace')}</option>
+                  <option value="">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
                   {labelFolders.map(path => <option key={path} value={path}>{path.split(/[\\/]/).filter(Boolean).at(-1)}</option>)}
                 </select>
               )}

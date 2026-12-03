@@ -788,7 +788,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
                 {t('dataPreload.views.labelSource')}
                 <select className="min-w-0 rounded border bg-background p-1.5" value={referencePath}
                   disabled={isExporting} onChange={event => setLabelSource(event.target.value)}>
-                  <option value="">{t('dataPreload.workspace.activeWorkspace')}</option>
+                  <option value="">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
                   {labelFolders.map(path => <option key={path} value={path}>{path}</option>)}
                 </select>
                 {sourceLoading && <span>{t('dataPreload.views.labelStatsLoading')}</span>}

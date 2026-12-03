@@ -11,6 +11,16 @@ export const naturalStringCompare = new Intl.Collator(undefined, {
   sensitivity: 'base',
 }).compare;
 
+const isExplicitLabelFolderSource = (source?: string | null) => (
+  Boolean(source && source !== 'workspace' && source !== 'none')
+);
+
+const normalizeWorkspacePath = (path: string) => path.trim().replace(/[\\/]+$/, '').toLowerCase();
+
+const uniqueWorkspacePaths = (paths: string[]) => paths.filter((path, index, all) => (
+  path.trim() && all.findIndex(other => normalizeWorkspacePath(other) === normalizeWorkspacePath(path)) === index
+));
+
 export interface FolderData {
   id: string;
   path: string;
@@ -509,10 +519,33 @@ export const useStore = create<AppState>()(
           ...savedClassOrder.filter((id: string) => loadedClassIds.includes(id)),
           ...loadedClassIds.filter((id: string) => !savedClassOrder.includes(id)),
         ];
+        const loadedViews = meta.views.map(v => normalizeViewCrop({
+          id: v.id,
+          labelSource: v.labelSource,
+          folderId: String(v["folder id"]),
+          bands: v.bands,
+          isMain: v.isMain,
+          opacity: 1,
+          colormap: (v.bands.length === 1 && v.renderMode !== 'rgb' ? (v.renderMode || 'gray') : 'gray') as any,
+          transform: v.transform,
+          crop: v.crop ?? (v.transform as any)?.crop,
+          settings: v.settings || { brightness: 1, contrast: 1, saturation: 1, minMax: [0, 100],
+            gamma: 1.0, enhancementMode: 'manual', spatialFilter: 'none', invert: false,
+            binarize: { enabled: false, threshold: 128 }
+           },
+        }));
+        const loadedLabelFolders = uniqueWorkspacePaths(meta.labelFolders ?? []);
+        const mainViewLabelFolder = loadedViews.find(view => view.isMain && isExplicitLabelFolderSource(view.labelSource))?.labelSource;
+        const normalizedLabelFolders = mainViewLabelFolder && !loadedLabelFolders.some(path => normalizeWorkspacePath(path) === normalizeWorkspacePath(mainViewLabelFolder))
+          ? [...loadedLabelFolders, mainViewLabelFolder]
+          : loadedLabelFolders;
 
         set({
           projectName: meta.projectName || 'Untitled Project',
-          workspacePath: meta.activeWorkspacePath || meta.workspacePath || null,
+          // The main view's label folder is the main workspace. Keep the
+          // legacy metadata fallback for projects created before label folders
+          // became the workspace source of truth.
+          workspacePath: mainViewLabelFolder || meta.activeWorkspacePath || meta.workspacePath || null,
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,
@@ -537,23 +570,9 @@ export const useStore = create<AppState>()(
             }
           })),
           
-          views: meta.views.map(v => normalizeViewCrop({
-            id: v.id,
-            labelSource: v.labelSource,
-            folderId: String(v["folder id"]),
-            bands: v.bands,
-            isMain: v.isMain,
-            opacity: 1,
-            colormap: (v.bands.length === 1 && v.renderMode !== 'rgb' ? (v.renderMode || 'gray') : 'gray') as any,
-            transform: v.transform,
-            crop: v.crop ?? (v.transform as any)?.crop,
-            settings: v.settings || { brightness: 1, contrast: 1, saturation: 1, minMax: [0, 100],
-              gamma: 1.0, enhancementMode: 'manual', spatialFilter: 'none', invert: false,
-              binarize: { enabled: false, threshold: 128 }
-             },
-          })),
+          views: loadedViews,
           
-          labelFolders: meta.labelFolders ?? [],
+          labelFolders: normalizedLabelFolders,
           // 🌟 2. 将计算好的 stems 放入内存，唤醒左侧文件树
           stems: loadedStems,
           
@@ -610,13 +629,25 @@ export const useStore = create<AppState>()(
         };
       }),
       setViews: (importedViews) => set((state) => {
+        const nextViews = importedViews.slice(0, 9).map(normalizeViewCrop);
+        const mainViewLabelFolder = nextViews.find(view => view.isMain && isExplicitLabelFolderSource(view.labelSource))?.labelSource;
         if (importedViews.length > 9) {
           console.warn("Imported project has too many views, truncating to 9.");
-          return { views: importedViews.slice(0, 9).map(normalizeViewCrop) }; // 强行截断只保留前 9 个
+          return { views: nextViews, workspacePath: mainViewLabelFolder || state.workspacePath }; // 强行截断只保留前 9 个
         }
-        return { views: importedViews.map(normalizeViewCrop) };
+        return { views: nextViews, workspacePath: mainViewLabelFolder || state.workspacePath };
       }),
-      updateView: (id, data) => set((state) => ({views: state.views.map(v => v.id === id ? normalizeViewCrop({ ...v, ...data }) : v)})),
+      updateView: (id, data) => set((state) => {
+        const nextViews = state.views.map(v => v.id === id ? normalizeViewCrop({ ...v, ...data }) : v);
+        const updatedView = nextViews.find(view => view.id === id);
+        const mainViewLabelFolder = updatedView?.isMain && isExplicitLabelFolderSource(updatedView.labelSource)
+          ? updatedView.labelSource
+          : undefined;
+        return {
+          views: nextViews,
+          ...(mainViewLabelFolder ? { workspacePath: mainViewLabelFolder } : {}),
+        };
+      }),
       removeView: (id) => set((state) => ({ views: state.views.filter(v => v.id !== id) })),
       clearViews: () => set({ views: [] }),
       setWorkspacePath: (path: string | null) => set({ workspacePath: path }),

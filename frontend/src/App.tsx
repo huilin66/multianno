@@ -1418,7 +1418,7 @@ export default function App() {
             <div className="flex min-w-0 items-center gap-4">
               <DialogTitle className="min-w-0 truncate">
                 {t('menu.annotationManager')}
-                {useStore.getState().labelFolders.length > 0 && <span className="ml-2 text-xs text-muted-foreground">Workspace</span>}
+                {useStore.getState().labelFolders.length > 0 && <span className="ml-2 text-xs text-muted-foreground">{t('dataPreload.workspace.mainWorkspace')}</span>}
               </DialogTitle>
               <span className="shrink-0 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 dark:border-blue-800 dark:bg-blue-950/40">

@@ -13,7 +13,6 @@ import { COLOR_MAPS, BAND_COLORS, BAND_UNSELECTED_STYLE } from '../../config/col
 import { SUPPORTED_IMAGE_EXTENSIONS } from '../../config/supportedFormats';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
-import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import {
   RECENT_PROJECTS_KEY,
   parseRecentProjects,
@@ -23,7 +22,6 @@ import {
   saveProjectMeta,
   analyzeWorkspaceFolders,
   checkWorkspaceJson,
-  verifyWorkspaceWritable,
   getLabelFolderStats,
   type LabelFolderStats,
   detectAnnotationSources,
@@ -106,9 +104,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     const path = input.trim();
     if (!path || path === previousPath) return false;
     const state = useStore.getState();
-    const shouldUseAsInitialWorkspace = isCreatingProject && state.labelFolders.length === 0;
     const samePath = (other: string) => normalizeComparablePath(other) === normalizeComparablePath(path);
     if (state.labelFolders.some(folder => folder !== previousPath && samePath(folder))) return false;
+    const isMainWorkspace = Boolean(state.workspacePath && previousPath && samePath(state.workspacePath));
     useStore.setState({
       labelFolders: previousPath
         ? state.labelFolders.map(folder => folder === previousPath ? path : folder)
@@ -116,15 +114,8 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       views: previousPath
         ? state.views.map(view => view.labelSource === previousPath ? { ...view, labelSource: path } : view)
         : state.views,
+      ...(isMainWorkspace ? { workspacePath: path } : {}),
     });
-    // During project creation the first label folder is the workspace itself.
-    // Existing projects require an explicit Activate action so adding a
-    // reference folder cannot silently change the current annotation source.
-    if (shouldUseAsInitialWorkspace) {
-      setWorkspaceStorePath(path);
-      setWorkspacePath(path);
-      setIsWorkspaceCustom(normalizeComparablePath(path) !== normalizeComparablePath(defaultWorkspacePath));
-    }
     const history = [path, ...recentLabelFolders.filter(folder => !samePath(folder))].slice(0, 5);
     setRecentLabelFolders(history);
     try {
@@ -172,8 +163,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   const maxViews = editorSettings.maxViews || 9;
   const activeWorkspace = useStore(s => s.workspacePath);
   const workspaceStorePath = activeWorkspace;
-  const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
-  const [workspaceSwitchProgress, setWorkspaceSwitchProgress] = useState({ current: 0, total: 0 });
   const stems = useStore(s => s.stems);
   const sceneGroups = useStore(s => s.sceneGroups);
   const [labelStats, setLabelStats] = useState<Record<string, LabelFolderStats | null>>({});
@@ -190,82 +179,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     return () => controller.abort();
   }, [activeStep, labelFolders, stems]);
   const setWorkspaceStorePath = useStore(s => s.setWorkspacePath);
-
-  const activateWorkspace = async (path: string) => {
-    if (switchingWorkspace || isGlobalConfirming) return;
-    const initial = useStore.getState();
-    const original = initial.workspacePath;
-    if (!path || normalizeComparablePath(path) === normalizeComparablePath(initial.workspacePath || '')) return;
-
-    setSwitchingWorkspace(true);
-    setWorkspaceSwitchProgress({ current: 0, total: 0 });
-    try {
-      const confirmed = await showDialog({
-        type: 'warning',
-        title: t('dataPreload.workspace.activate'),
-        description: t('dataPreload.workspace.activateConfirm', { path }),
-        confirmText: t('dataPreload.workspace.activate'),
-        cancelText: t('common.cancel'),
-      });
-      if (!confirmed) return;
-
-      await verifyWorkspaceWritable(path);
-      if (original) await saveDirtyAnnotations();
-      setWorkspaceSwitchProgress({ current: 0, total: initial.stems.length });
-      const result = await loadAllProjectAnnotations(initial.stems, path,
-        (current, total) => setWorkspaceSwitchProgress({ current, total }), 8, true);
-      const latest = useStore.getState();
-      if (latest.activeModule !== initial.activeModule || latest.projectMetaPath !== initial.projectMetaPath ||
-          latest.workspacePath !== initial.workspacePath ||
-          latest.stems !== initial.stems || latest.dirtyAnnotationStems.length > 0 || latest.isAnnotationDirty) {
-        throw new Error(t('dataPreload.workspace.activateChanged'));
-      }
-
-      const nextWorkspace = { workspacePath: path };
-      if (latest.projectMetaPath) {
-        await saveProjectMeta({
-          file_path: latest.projectMetaPath,
-          content: generateProjectMetaConfig({ ...latest, ...nextWorkspace }),
-        });
-      }
-      useStore.setState({
-        ...nextWorkspace,
-        annotations: result?.annotations ?? [],
-        hiddenAnnotations: [],
-        activeAnnotationId: null,
-        selectedAnnotationIds: [],
-        pendingAnnotationFocus: null,
-        dirtyAnnotationStems: [],
-        isAnnotationDirty: false,
-        statsCacheValid: false,
-        annotationLastSavedTime: null,
-        stemMetadata: {},
-      });
-    } catch (error) {
-      await showDialog({
-        type: 'danger',
-        title: t('dataPreload.workspace.activateFailed'),
-        description: error instanceof Error ? error.message : String(error),
-        confirmText: t('common.confirm'),
-        hideCancel: true,
-      });
-    } finally {
-      setSwitchingWorkspace(false);
-    }
-  };
-
-  const activateLabelFolder = (path: string) => {
-    if (!path || switchingWorkspace) return;
-    if (isCreatingProject) {
-      setWorkspaceStorePath(path);
-      setWorkspacePath(path);
-      setIsWorkspaceCustom(normalizeComparablePath(path) !== normalizeComparablePath(defaultWorkspacePath));
-      setWorkspaceHasJson(false);
-      setIsWorkspaceLocked(false);
-      return;
-    }
-    void activateWorkspace(path);
-  };
 
   const updateOverallProgress = useCallback((stageIndex: number, stageCount: number, current: number, total: number) => {
     const safeStageCount = Math.max(1, Number(stageCount) || 1);
@@ -302,7 +215,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     return joinPath(saveDir, getProjectMetaFileName(projectNameDraft));
   }, [defaultMetaSaveDir, isCreatingProject, projectMetaPath, projectMetaSaveDir, projectNameDraft]);
 
-  const workspaceStatus = isWorkspaceCustom ? 'defined' : 'default';
+  const workspaceStatus = labelFolders.length > 0
+    ? (activeWorkspace ? 'defined' : 'pending')
+    : (isWorkspaceCustom ? 'defined' : 'default');
   const selectedAnnotationCandidate = useMemo(
     () => annotationCandidates.find(candidate => candidate.source_path === selectedAnnotationPath),
     [annotationCandidates, selectedAnnotationPath],
@@ -920,11 +835,8 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     setOperationProgress({ current: 0, total: 2 });
     setOverallProgress(0);
     try {
-      const activeLabelFolder = labelFolders.find(path =>
-        normalizeComparablePath(path) === normalizeComparablePath(activeWorkspace || '')
-      );
       const configuredPath = labelFolders.length > 0
-        ? (activeLabelFolder || (isCreatingProject ? labelFolders[0] : activeWorkspace?.trim() || ''))
+        ? (activeWorkspace?.trim() || defaultWorkspacePath)
         : (isWorkspaceCustom ? workspacePath.trim() : defaultWorkspacePath);
       const finalPath = configuredPath;
       const shouldEnterAnnotationDirectly = views.length === 1;
@@ -1449,13 +1361,18 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       case 'labels':
         return (
           <div className="space-y-5">
-            {activeWorkspace && (
-              <div className="flex items-center gap-2 rounded-lg border p-3 text-xs">
-                <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspace')}</span>
-                <span className="min-w-0 flex-1 truncate font-mono" title={activeWorkspace}>{activeWorkspace}</span>
+            {labelFolders.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/20 p-3 text-xs">
+                <span className="font-semibold">{t('dataPreload.workspace.activeWorkspaceSet')}</span>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-primary">
+                  {labelFolders.length} {t('dataPreload.workspace.folders')}
+                </span>
+                <span className="text-muted-foreground">{t('dataPreload.workspace.mainWorkspace')}:</span>
+                <span className="min-w-0 truncate font-mono" title={activeWorkspace || defaultWorkspacePath}>
+                  {activeWorkspace || defaultWorkspacePath || t('dataPreload.workspace.notSet')}
+                </span>
               </div>
             )}
-            {switchingWorkspace && <div role="status" className="text-xs">{t('dataPreload.workspace.activating')}</div>}
             {recentLabelFolders.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3">
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -1481,29 +1398,30 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
             </div>
             {labelFolders.map(path => {
               const stats = labelStats[path];
-              const isActive = normalizeComparablePath(path) === normalizeComparablePath(activeWorkspace || '');
+              const isMainWorkspace = normalizeComparablePath(path) === normalizeComparablePath(activeWorkspace || '');
               return (
               <div key={path} className="space-y-2 rounded-lg border bg-muted/20 p-4">
                 <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
-                  <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs" disabled={isActive || switchingWorkspace}
+                  <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs" disabled={isMainWorkspace}
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                     onBlur={event => {
                       if (!registerLabelFolder(event.currentTarget.value, path)) event.currentTarget.value = path;
                     }} />
                   <button type="button" aria-label={t('dataPreload.views.addLabelFolder')}
-                    disabled={isActive || switchingWorkspace}
+                    disabled={isMainWorkspace}
                     onClick={() => setLabelExplorerTarget(path)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                     <FolderOpen size={14} />
                   </button>
                 </div>
-                <Button size="sm" variant={isActive ? 'default' : 'outline'} disabled={isActive || switchingWorkspace}
-                  onClick={() => activateLabelFolder(path)}>
-                  {t(isActive ? 'dataPreload.workspace.active' : 'dataPreload.workspace.activate')}
-                </Button>
+                {isMainWorkspace && (
+                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">
+                    {t('dataPreload.workspace.mainWorkspace')}
+                  </span>
+                )}
                 <Button variant="ghost" size="icon" className="size-7 shrink-0 text-destructive" aria-label={t('dataPreload.views.removeLabelFolder')}
-                  disabled={isActive || switchingWorkspace}
+                  disabled={isMainWorkspace}
                   onClick={() => useStore.setState(state => ({
                     labelFolders: state.labelFolders.filter(folder => folder !== path),
                     views: state.views.map(view => view.labelSource === path ? { ...view, labelSource: 'none' } : view),
@@ -1597,7 +1515,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                       <select className="min-w-0 flex-1 rounded-md border bg-background p-1.5"
                         value={view.labelSource ?? 'workspace'}
                         onChange={event => updateView(view.id, { labelSource: event.target.value })}>
-                        <option value="workspace">{t('dataPreload.workspace.activeWorkspace')}</option>
+                        <option value="workspace">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
                         <option value="none">{t('dataPreload.views.noLabelSource')}</option>
                         {labelFolders.map(path => <option key={path} value={path}>{path}</option>)}
                       </select>
@@ -1694,13 +1612,14 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
                 <div className="text-xs text-muted-foreground">{t('dataPreload.workspace.labelFolderDescription')}</div>
                 <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs">
-                  <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspace')}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono" title={activeWorkspace || undefined}>
-                    {activeWorkspace || t('dataPreload.workspace.noActiveLabelFolder')}
+                  <span className="shrink-0 font-semibold">{t('dataPreload.workspace.mainWorkspace')}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono" title={activeWorkspace || defaultWorkspacePath || undefined}>
+                    {activeWorkspace || defaultWorkspacePath || t('dataPreload.workspace.noActiveLabelFolder')}
                   </span>
                 </div>
-                <div className="text-[11px] text-muted-foreground">
-                  {t('dataPreload.workspace.activateFromLabels')}
+                <div className="space-y-1 text-[11px] text-muted-foreground">
+                  <div>{t('dataPreload.workspace.activeWorkspaceSet')}: {labelFolders.length} {t('dataPreload.workspace.folders')}</div>
+                  <div className="truncate font-mono" title={labelFolders.join('\n')}>{labelFolders.join(' · ')}</div>
                 </div>
               </div>
             ) : (
@@ -1829,7 +1748,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                     ? 'text-gray-500 dark:text-gray-400'
                     : 'text-blue-600 dark:text-blue-400'
                 }`}>
-                  {workspaceStatus === 'default' ? 'default' : 'defined'}
+                  {workspaceStatus === 'pending'
+                    ? t('dataPreload.legend.pending')
+                    : workspaceStatus === 'default' ? 'default' : 'defined'}
                 </span>
               </div>
             </div>
@@ -1886,14 +1807,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       {/* 底部全局按钮 */}
       <div className="flex items-center justify-between p-4 border-t border-border shrink-0">
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-4">
-          {switchingWorkspace && workspaceSwitchProgress.total > 0 ? (
-            <div className="min-w-0 max-w-[440px] flex-1">
-              <OperationProgress stageIndex={1} stageCount={1} stageName={t('dataPreload.workspace.activating')}
-                current={workspaceSwitchProgress.current} total={workspaceSwitchProgress.total}
-                overallPercent={100 * workspaceSwitchProgress.current / workspaceSwitchProgress.total}
-                stageLabel={t('common.stage')} />
-            </div>
-          ) : (isConfirming || isGlobalConfirming || isLoadingWorkspaceAnnotations) && (
+          {(isConfirming || isGlobalConfirming || isLoadingWorkspaceAnnotations) && (
             <div className="flex min-w-0 max-w-[440px] flex-1 items-center gap-2">
               <OperationProgress
                 stageIndex={progressStageIndex}
@@ -1909,12 +1823,12 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
         </div>
 
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={handleExit} disabled={isGlobalConfirming || switchingWorkspace}>
+          <Button variant="outline" size="sm" onClick={handleExit} disabled={isGlobalConfirming}>
             {t('common.exit')}
           </Button>
           <Button size="sm" className="text-white font-semibold"
             onClick={handleGlobalConfirm}
-            disabled={folders.length === 0 || isGlobalConfirming || switchingWorkspace}>
+            disabled={folders.length === 0 || isGlobalConfirming}>
             {isGlobalConfirming ? (
               <>{t('common.processing')}</>
             ) : (
