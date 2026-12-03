@@ -17,7 +17,7 @@ import { COLOR_MAPS } from '../../../config/colors';
 import { ObjectEditorForm } from './ObjectEditorForm'; // 🌟 引入新组件
 import { toast } from '../../../store/useToastStore';
 import { calculateAnnotationOverlap, getAnnotationOverlapBounds } from '../../../lib/annotationOverlap';
-import { useLabelFolderIndex } from '../../../hooks/useLabelFolderIndex';
+import { useLabelFoldersIndex } from '../../../hooks/useLabelFolderIndex';
 import type { Annotation } from '../../../store/useStore';
 
 const EMPTY_SCENE_OBJECTS = new Map<string, Annotation[]>();
@@ -208,9 +208,25 @@ export function RightPanel({
   const [sceneQuery, setSceneQuery] = React.useState<QueryGroup>(EMPTY_QUERY);
   const labelFolders = useStore(state => state.labelFolders);
   const activeWorkspace = useStore(state => state.workspacePath);
-  const [filterSource, setFilterSource] = React.useState('');
-  const sourcePath = labelFolders.includes(filterSource) ? filterSource : '';
-  const referenceIndex = useLabelFolderIndex(sourcePath, stems);
+  const normalizeWorkspacePath = React.useCallback(
+    (path: string) => path.trim().replace(/[\\/]+$/, '').toLowerCase(),
+    [],
+  );
+  const activeWorkspacePaths = React.useMemo(
+    () => Array.from(
+      new Map(
+        labelFolders
+          .filter(Boolean)
+          .map(path => [normalizeWorkspacePath(path), path] as const),
+      ).values(),
+    ),
+    [labelFolders, normalizeWorkspacePath],
+  );
+  const secondaryWorkspacePaths = React.useMemo(
+    () => activeWorkspacePaths.filter(path => normalizeWorkspacePath(path) !== normalizeWorkspacePath(activeWorkspace || '')),
+    [activeWorkspace, activeWorkspacePaths, normalizeWorkspacePath],
+  );
+  const referenceIndex = useLabelFoldersIndex(secondaryWorkspacePaths, stems);
   const [nmsPanelOpen, setNmsPanelOpen] = React.useState(false);
   const [nmsMode, setNmsMode] = React.useState<'iou' | 'ios'>('ios');
   const [nmsThreshold, setNmsThreshold] = React.useState(80);
@@ -231,13 +247,21 @@ export function RightPanel({
     const query = sceneSearchQuery.trim().toLowerCase();
     return (stems as string[]).filter(stem => stem.toLowerCase().includes(query));
   }, [stems, sceneSearchQuery]);
-  const sourceReady = !sourcePath || Boolean(referenceIndex);
-  const queryObjects = sourcePath ? referenceIndex ?? EMPTY_SCENE_OBJECTS : sceneObjects;
+  const queryReady = referenceIndex.ready;
+  const queryObjects = React.useMemo(() => {
+    if (!queryReady) return EMPTY_SCENE_OBJECTS;
+    const merged = new Map<string, Annotation[]>(sceneObjects);
+    referenceIndex.objects?.forEach((folderObjects, stem) => {
+      merged.set(stem, [...(merged.get(stem) || []), ...folderObjects]);
+    });
+    return merged;
+  }, [queryReady, referenceIndex.objects, sceneObjects]);
   const queryStems = React.useMemo(() => {
-    if (!sourcePath) return searchedStems;
-    if (!sourceReady) return [];
-    return searchedStems.filter(stem => queryObjects.has(stem));
-  }, [searchedStems, sourcePath, sourceReady, queryObjects]);
+    if (!queryReady) return [];
+    // A missing label file is still a valid scene with zero annotations.
+    // Keep every scene so empty-scene filters continue to work.
+    return searchedStems;
+  }, [queryReady, searchedStems]);
   const filteredSceneStems = React.useMemo(
     () => (sceneQuery.children.length ? queryStems : searchedStems)
       .filter(stem => matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes)),
@@ -282,9 +306,12 @@ export function RightPanel({
     setSceneSearchQuery(query);
     setExpanded((previous) => ({ ...previous, scenes: true }));
 
+    // A scene query uses the aggregate index. Do not search against an
+    // incomplete index while secondary label folders are still loading.
+    if (sceneFilterActive && !queryReady) return;
+
     const normalizedQuery = query.toLowerCase();
     const candidates = (stems as string[]).filter(stem =>
-      (!sceneFilterActive || !sourcePath || (sourceReady && queryObjects.has(stem))) &&
       matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes));
     const exactMatch = candidates.find(stem => stem.toLowerCase() === normalizedQuery);
     const firstMatch = exactMatch || candidates.find(stem => stem.toLowerCase().includes(normalizedQuery));
@@ -1612,19 +1639,8 @@ export function RightPanel({
                   </button>
                 </div>
               )}
-              {onSceneSubsetChange && labelFolders.length > 0 && (
-                <select className="max-w-28 rounded border bg-background text-[10px]"
-                  aria-label={t('dataPreload.views.labelSource')}
-                  title={sourcePath || activeWorkspace || t('dataPreload.workspace.activeWorkspace')} value={sourcePath}
-                  onChange={event => setFilterSource(event.target.value)}>
-                  <option value="">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
-                  {labelFolders.map(path => <option key={path} value={path}>{path.split(/[\\/]/).filter(Boolean).at(-1)}</option>)}
-                </select>
-              )}
-              {sourcePath && !sourceReady && <span className="text-[10px]">{t('dataPreload.views.labelStatsLoading')}</span>}
+              {labelFolders.length > 0 && !queryReady && <span className="text-[10px]">{t('dataPreload.views.labelStatsLoading')}</span>}
               <SceneGroupQuery
-                sourceNotice={referenceIndex && referenceIndex.size < stems.length
-                  ? t('dataPreload.views.labelMissingScenes', { count: stems.length - referenceIndex.size }) : undefined}
                 query={sceneQuery}
                 stems={queryStems}
                 total={stems.length}
@@ -1653,7 +1669,7 @@ export function RightPanel({
           <div ref={sceneListRef} className="max-h-[25vh] overflow-y-auto p-2 space-y-1 bg-neutral-100 dark:bg-black/20 custom-scrollbar shrink-0 max-h-[228px]">
             {filteredSceneStems.map((stem: string) => {
               // 🌟 核心：计算该场景下包含多少个标注对象
-              const annoCount = sceneObjects.get(stem)?.length ?? 0;
+              const annoCount = queryObjects.get(stem)?.length ?? 0;
 
               return (
                 <button
