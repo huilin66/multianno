@@ -1374,7 +1374,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                 <FolderOpen size={14} />
               </button>
             </div>
-            {labelFolders.map(path => (
+            {labelFolders.map(path => {
+              const stats = labelStats[path];
+              return (
               <div key={path} className="space-y-2 rounded-lg border bg-muted/20 p-4">
                 <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
@@ -1397,13 +1399,20 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                   <Trash2 className="size-4" />
                 </Button>
                 </div>
-                <div className="border-t pt-2 text-[10px] text-muted-foreground" aria-live="polite">
-                  {labelStats[path] === undefined ? t('dataPreload.views.labelStatsLoading')
-                    : labelStats[path] === null ? t('dataPreload.views.labelStatsUnavailable')
-                    : t('dataPreload.views.labelStats', { ...labelStats[path], total: stems.length })}
+                <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2 text-[10px] text-muted-foreground" aria-live="polite">
+                  {stats === undefined ? t('dataPreload.views.labelStatsLoading')
+                    : stats === null ? <span className="text-destructive">{t('dataPreload.views.labelStatsUnavailable')}</span>
+                    : <>
+                      <span>📄 {t('dataPreload.views.labelFiles', stats)}</span>
+                      <span>📦 {t('dataPreload.views.labelObjects', stats)}</span>
+                      <span className="text-green-600">✓ {t('dataPreload.views.labelMatched', { matched: stats.matched, total: stems.length })}</span>
+                      {stats.unreadable > 0 && (
+                        <span className="text-destructive">✗ {t('dataPreload.views.labelUnreadable', stats)}</span>
+                      )}
+                    </>}
                 </div>
               </div>
-            ))}
+            ); })}
             {labelFolders.length === 0 && (
               <div className="flex flex-col items-center rounded-lg border-2 border-dashed py-8 text-muted-foreground">
                 <UploadCloud className="mb-2 size-8 opacity-50" />
