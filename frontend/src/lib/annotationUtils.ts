@@ -165,7 +165,8 @@ export const loadAllProjectAnnotations = async (
   stems: string[], 
   mainFolderPath: string,
   onProgress?: (current: number, total: number) => void,
-  chunkSize?: number
+  chunkSize?: number,
+  stageOnly = false,
 ) => {
   if (!stems || stems.length === 0 || !mainFolderPath) return;
 
@@ -173,14 +174,16 @@ export const loadAllProjectAnnotations = async (
   let loadedSceneCount = 0;
   let missingSceneCount = 0;
   const CHUNK_SIZE = chunkSize || 50; 
+  const initialWorkspace = useStore.getState().workspacePath;
 
   for (let i = 0; i < stems.length; i += CHUNK_SIZE) {
     const chunk = stems.slice(i, i + CHUNK_SIZE);
     
     const promises = chunk.map(async (stem) => {
       try {
-        return await readStemAnnotations(stem, mainFolderPath);
-      } catch {
+        return await readStemAnnotations(stem, mainFolderPath, stageOnly);
+      } catch (error) {
+        if (stageOnly && (error as { status?: number })?.status !== 404) throw error;
         return { annotations: [], found: false };
       }
     });
@@ -205,7 +208,12 @@ export const loadAllProjectAnnotations = async (
     );
     allLoadedAnnotations.push(...normalizedChunkAnnotations);
 
-    useStore.setState({ annotations: [...allLoadedAnnotations] });
+    if (!stageOnly) {
+      if (useStore.getState().workspacePath !== initialWorkspace) {
+        throw new Error('Workspace changed while loading annotations');
+      }
+      useStore.setState({ annotations: [...allLoadedAnnotations] });
+    }
 
     // 🆕 每完成一个 chunk，回调进度
     const completed = Math.min(i + CHUNK_SIZE, stems.length);
@@ -217,6 +225,7 @@ export const loadAllProjectAnnotations = async (
     loadedSceneCount,
     missingSceneCount,
     annotationCount: allLoadedAnnotations.length,
+    annotations: allLoadedAnnotations,
   };
 };
 

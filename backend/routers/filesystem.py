@@ -1,5 +1,6 @@
 import os
 import platform
+import tempfile
 from typing import List
 
 from fastapi import APIRouter, HTTPException, Query
@@ -9,6 +10,20 @@ from utils.logging_config import get_logger, shorten
 
 router = APIRouter(prefix="/api/fs", tags=["FileSystem"])
 logger = get_logger("filesystem")
+
+
+@router.post("/check-workspace-writable")
+def check_workspace_writable(path: str = Query(...)):
+    if not os.path.isdir(path):
+        raise HTTPException(status_code=404, detail="Workspace directory does not exist")
+    try:
+        with tempfile.TemporaryFile(dir=path) as probe:
+            probe.write(b"workspace check")
+            probe.flush()
+    except OSError as error:
+        logger.warning("WORKSPACE_WRITE_CHECK_FAILED path=%s", shorten(path))
+        raise HTTPException(status_code=403, detail="Workspace directory is not writable") from error
+    return {"writable": True}
 
 
 @router.get("/dir_status")

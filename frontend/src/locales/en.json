@@ -621,6 +621,14 @@
       "nonUint8": "Non-uint8 data"
     },
     "workspace": {
+      "activeWorkspace": "Active Workspace",
+      "activate": "Activate",
+      "active": "Active",
+      "activateOriginal": "Activate original",
+      "activating": "Switching workspace…",
+      "activateConfirm": "Use {{path}} as the writable workspace? Pending edits are saved to the current workspace first.",
+      "activateChanged": "The project or its annotations changed during the switch. Try again.",
+      "activateFailed": "Could not activate workspace",
       "description": "Annotation save path",
       "locked": "Workspace contains annotation files. The path is locked. Click Reset to edit it.",
       "existingWarning": "This path already contains annotation data. You can load it after confirmation.",

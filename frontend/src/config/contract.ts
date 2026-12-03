@@ -42,6 +42,7 @@ export interface ProjectMetaContract {
   schemaVersion: number;
   projectName: string;
   workspacePath: string;
+  activeWorkspacePath?: string;
   labelFolders?: string[];
   sceneGroups?: Record<string, Record<string, string>>;
   folders: {

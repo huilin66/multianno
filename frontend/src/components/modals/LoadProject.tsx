@@ -88,10 +88,6 @@ export function LoadProject({ onClose }: { onClose: () => void }) {
       useStore.getState().setProjectMetaPath(filePath);
       loadProjectMeta(meta);
 
-      if (meta.workspacePath) {
-        useStore.getState().setWorkspacePath(meta.workspacePath);
-      }
-
       if (meta.folders && meta.folders.length > 0) {
         try {
           const payloadData = meta.folders.map((f: any) => ({

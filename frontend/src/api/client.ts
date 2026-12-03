@@ -37,7 +37,7 @@ const get = async (url: string, init?: RequestInit) => {
   }
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || err.error || `Request failed (${response.status})`);
+    throw Object.assign(new Error(err.detail || err.error || `Request failed (${response.status})`), { status: response.status });
   }
   return response.json();
 };
@@ -97,6 +97,9 @@ export const detectAnnotationSources = (payload: {
 
 export const checkWorkspaceJson = (path: string) =>
   post(`${API_BASE_URL}/workspace/check-json`, { path });
+
+export const verifyWorkspaceWritable = (path: string) =>
+  post(`${API_BASE_URL}/fs/check-workspace-writable?path=${encodeURIComponent(path)}`, {});
 
 export type LabelFolderStats = { files: number; matched: number; objects: number; unreadable: number };
 

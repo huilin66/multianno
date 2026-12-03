@@ -7,6 +7,7 @@ import { generateProjectMetaConfig } from '../lib/projectUtils';
 export function useMetaAutoSave() {
   const [metaSaveStatus, setMetaSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const workspacePath = useStore((s) => s.workspacePath);
+  const baseWorkspacePath = useStore((s) => s.baseWorkspacePath);
   const labelFolders = useStore((s) => s.labelFolders);
   const projectMetaPath = useStore((s) => s.projectMetaPath);
   const taxonomyClasses = useStore((s) => s.taxonomyClasses);
@@ -31,6 +32,7 @@ export function useMetaAutoSave() {
     // 🌟 生成当前快照
     const currentSnapshot = JSON.stringify({
       workspacePath,
+      baseWorkspacePath,
       labelFolders,
       taxonomyClasses: taxonomyClasses.map(c => ({ id: c.id, name: c.name, color: c.color })),
       classOrder,
@@ -58,6 +60,7 @@ export function useMetaAutoSave() {
   }, [
     projectMetaPath,
     workspacePath,
+    baseWorkspacePath,
     labelFolders,
     taxonomyClasses,
     classOrder,
@@ -94,7 +97,7 @@ export function useMetaAutoSave() {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [isDirtyRef.current, projectMetaPath, classOrder, labelFolders, views]);
+  }, [isDirtyRef.current, projectMetaPath, classOrder, labelFolders, views, workspacePath, baseWorkspacePath]);
 
   return { 
     metaSaveStatus, 

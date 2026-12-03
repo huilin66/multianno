@@ -36,7 +36,8 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
   return {
         schemaVersion: 2,
         projectName: state.projectName || "Untitled Project",
-        workspacePath: state.workspacePath || '',
+        workspacePath: state.baseWorkspacePath || state.workspacePath || '',
+        activeWorkspacePath: state.baseWorkspacePath ? state.workspacePath || undefined : undefined,
         labelFolders: state.labelFolders,
         sceneGroups: sceneGroups || {},
         taxonomyClasses: taxonomyClasses || [],

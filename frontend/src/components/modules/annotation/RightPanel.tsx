@@ -207,6 +207,7 @@ export function RightPanel({
   const [sceneSearchQuery, setSceneSearchQuery] = React.useState('');
   const [sceneQuery, setSceneQuery] = React.useState<QueryGroup>(EMPTY_QUERY);
   const labelFolders = useStore(state => state.labelFolders);
+  const activeWorkspace = useStore(state => state.workspacePath);
   const [filterSource, setFilterSource] = React.useState('');
   const sourcePath = labelFolders.includes(filterSource) ? filterSource : '';
   const referenceIndex = useLabelFolderIndex(sourcePath, stems);
@@ -469,6 +470,12 @@ export function RightPanel({
         </div>
       </div>
 
+      {labelFolders.length > 0 && activeWorkspace && (
+        <div className="flex shrink-0 items-center gap-2 border-b px-2.5 py-1 text-[10px]" title={activeWorkspace}>
+          <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspace')}</span>
+          <span className="min-w-0 truncate font-mono text-muted-foreground">{activeWorkspace}</span>
+        </div>
+      )}
       {/* 整个下半部分包裹在一个列容器中，处理全局滚动与占比 */}
       <div className="flex-1 flex flex-col overflow-hidden">
         
@@ -1605,9 +1612,9 @@ export function RightPanel({
               {onSceneSubsetChange && labelFolders.length > 0 && (
                 <select className="max-w-28 rounded border bg-background text-[10px]"
                   aria-label={t('dataPreload.views.labelSource')}
-                  title={sourcePath || 'Workspace'} value={sourcePath}
+                  title={sourcePath || activeWorkspace || t('dataPreload.workspace.activeWorkspace')} value={sourcePath}
                   onChange={event => setFilterSource(event.target.value)}>
-                  <option value="">Workspace</option>
+                  <option value="">{t('dataPreload.workspace.activeWorkspace')}</option>
                   {labelFolders.map(path => <option key={path} value={path}>{path.split(/[\\/]/).filter(Boolean).at(-1)}</option>)}
                 </select>
               )}
