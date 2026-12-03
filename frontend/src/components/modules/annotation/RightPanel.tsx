@@ -17,7 +17,7 @@ import { COLOR_MAPS } from '../../../config/colors';
 import { ObjectEditorForm } from './ObjectEditorForm'; // 🌟 引入新组件
 import { toast } from '../../../store/useToastStore';
 import { calculateAnnotationOverlap, getAnnotationOverlapBounds } from '../../../lib/annotationOverlap';
-import { useLabelFoldersIndex } from '../../../hooks/useLabelFolderIndex';
+import { getSecondaryLabelFolderPaths, useLabelFoldersIndex } from '../../../hooks/useLabelFolderIndex';
 import type { Annotation } from '../../../store/useStore';
 
 const EMPTY_SCENE_OBJECTS = new Map<string, Annotation[]>();
@@ -208,23 +208,9 @@ export function RightPanel({
   const [sceneQuery, setSceneQuery] = React.useState<QueryGroup>(EMPTY_QUERY);
   const labelFolders = useStore(state => state.labelFolders);
   const activeWorkspace = useStore(state => state.workspacePath);
-  const normalizeWorkspacePath = React.useCallback(
-    (path: string) => path.trim().replace(/[\\/]+$/, '').toLowerCase(),
-    [],
-  );
-  const activeWorkspacePaths = React.useMemo(
-    () => Array.from(
-      new Map(
-        labelFolders
-          .filter(Boolean)
-          .map(path => [normalizeWorkspacePath(path), path] as const),
-      ).values(),
-    ),
-    [labelFolders, normalizeWorkspacePath],
-  );
   const secondaryWorkspacePaths = React.useMemo(
-    () => activeWorkspacePaths.filter(path => normalizeWorkspacePath(path) !== normalizeWorkspacePath(activeWorkspace || '')),
-    [activeWorkspace, activeWorkspacePaths, normalizeWorkspacePath],
+    () => getSecondaryLabelFolderPaths(labelFolders, activeWorkspace),
+    [activeWorkspace, labelFolders],
   );
   const referenceIndex = useLabelFoldersIndex(secondaryWorkspacePaths, stems);
   const [nmsPanelOpen, setNmsPanelOpen] = React.useState(false);

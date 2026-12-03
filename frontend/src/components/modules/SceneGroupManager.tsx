@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { getFileContent } from '../../api/client';
 import { useStore } from '../../store/useStore';
+import { getSecondaryLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
 
 interface SceneGroupManagerProps {
   onClose?: () => void;
@@ -325,6 +326,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     views,
     annotations,
     workspacePath,
+    labelFolders,
     setCurrentStem,
     setActiveModule,
   } = useStore();
@@ -337,18 +339,30 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   const [metadataProgress, setMetadataProgress] = useState({ current: 0, total: 0 });
   const metadataRequestRef = useRef(0);
 
+  const secondaryLabelFolderPaths = useMemo(
+    () => getSecondaryLabelFolderPaths(labelFolders, workspacePath),
+    [labelFolders, workspacePath],
+  );
+  const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems);
+
   const annotationStatsByStem = useMemo(() => {
     const stats = new Map<string, { objects: number; tracks: Set<string> }>();
-    annotations.forEach((annotation) => {
+    const addAnnotation = (annotation: typeof annotations[number]) => {
       const existing = stats.get(annotation.stem) || { objects: 0, tracks: new Set<string>() };
       existing.objects += 1;
       if (annotation.track_id !== undefined && annotation.track_id !== null && String(annotation.track_id).trim()) {
         existing.tracks.add(String(annotation.track_id));
       }
       stats.set(annotation.stem, existing);
-    });
+    };
+    annotations.forEach(addAnnotation);
+    if (secondaryLabelFolderIndex.ready) {
+      secondaryLabelFolderIndex.objects?.forEach((folderAnnotations) => {
+        folderAnnotations.forEach(addAnnotation);
+      });
+    }
     return stats;
-  }, [annotations]);
+  }, [annotations, secondaryLabelFolderIndex.objects, secondaryLabelFolderIndex.ready]);
 
   const imageTableRows = useMemo<SceneGroupImageRow[]>(() => {
     const rows = new Map<string, SceneGroupImageRow>();

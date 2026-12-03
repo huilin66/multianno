@@ -106,7 +106,10 @@ def _get_annotation_revision(save_dirs: list[str]) -> dict[str, Any]:
 
 
 def _taxonomy_job_total(operation: str, save_dirs: list[str]) -> int:
-    file_count = len(_list_annotation_files(save_dirs, include_meta=operation == "statistics"))
+    # Statistics are based on annotation JSON files only. Including
+    # *_meta.json here would make the progress total disagree with the
+    # statistics scan and could count metadata as an image.
+    file_count = len(_list_annotation_files(save_dirs))
     # Attribute rename performs a read/validation pass and a write pass. Count
     # both so the progress bar does not reach 100% before the writes finish.
     return file_count * 2 if operation == "rename_attribute" else file_count
@@ -688,7 +691,7 @@ async def get_project_statistics(req: StatRequest):
             logger.exception("TAXONOMY_STATISTICS_CACHE_ERROR path=%s error=%s", cache_file, e)
 
     records = []
-    total_images = 0
+    image_stems: set[str] = set()
 
     # 🌟 1. 高效遍历提取数据到 List
     for directory in req.save_dirs:
@@ -696,7 +699,7 @@ async def get_project_statistics(req: StatRequest):
             continue
 
         for fname in os.listdir(directory):
-            if not fname.endswith(".json"):
+            if not fname.endswith(".json") or fname.endswith("_meta.json"):
                 continue
 
             fpath = os.path.join(directory, fname)
@@ -704,7 +707,6 @@ async def get_project_statistics(req: StatRequest):
                 with open(fpath, "r", encoding="utf-8") as f:
                     data = json.load(f)
 
-                total_images += 1
                 file_stem = fname.replace(".json", "")
                 raw_stem = data.get("stem", "")
                 if (
@@ -717,6 +719,7 @@ async def get_project_statistics(req: StatRequest):
                     stem = raw_stem
                 else:
                     stem = file_stem
+                image_stems.add(stem)
                 img_w = data.get("imageWidth", 1) or 1
                 img_h = data.get("imageHeight", 1) or 1
                 shapes = data.get("shapes", [])
@@ -755,6 +758,8 @@ async def get_project_statistics(req: StatRequest):
                 _report_taxonomy_file_progress(os.path.basename(fpath))
                 continue
             _report_taxonomy_file_progress(os.path.basename(fpath))
+
+    total_images = len(image_stems)
 
     # 如果完全没有标注数据，直接返回空
     if not records:

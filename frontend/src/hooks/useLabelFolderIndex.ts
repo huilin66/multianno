@@ -2,6 +2,33 @@ import { useEffect, useState } from 'react';
 import { readStemAnnotations } from '../lib/annotationUtils';
 import type { Annotation } from '../store/useStore';
 
+export const normalizeLabelFolderPath = (path: string) => (
+  path.trim().replace(/[\\/]+$/, '').toLowerCase()
+);
+
+export const uniqueLabelFolderPaths = (paths: readonly string[]) => Array.from(
+  new Map(
+    paths
+      .filter((path) => Boolean(path?.trim()))
+      .map((path) => [normalizeLabelFolderPath(path), path] as const),
+  ).values(),
+);
+
+/**
+ * Return the configured label-folder set without the Main Workspace. The
+ * main workspace is represented by the live in-memory annotations, so it
+ * must not be read a second time from disk while a user has unsaved edits.
+ */
+export const getSecondaryLabelFolderPaths = (
+  labelFolders: readonly string[],
+  mainWorkspace?: string | null,
+) => {
+  const normalizedMain = normalizeLabelFolderPath(mainWorkspace || '');
+  return uniqueLabelFolderPaths(labelFolders).filter(
+    (path) => normalizeLabelFolderPath(path) !== normalizedMain,
+  );
+};
+
 export function useLabelFolderIndex(path: string, stems: string[]) {
   const [index, setIndex] = useState<{
     path: string;
@@ -18,7 +45,7 @@ export function useLabelFolderIndex(path: string, stems: string[]) {
         await Promise.all(stems.slice(start, start + 8).map(async stem => {
           try {
             const result = await readStemAnnotations(stem, path, true);
-            objects.set(stem, result.annotations);
+            objects.set(stem, result.annotations.map(annotation => ({ ...annotation, sourcePath: path })));
           } catch {
             // Leave files that could not be read out of the index.
           }
@@ -39,7 +66,7 @@ export function useLabelFolderIndex(path: string, stems: string[]) {
  * set, rather than selecting one label folder at a time.
  */
 export function useLabelFoldersIndex(paths: string[], stems: string[]) {
-  const normalizedPaths = Array.from(new Set(paths.filter(Boolean)));
+  const normalizedPaths = uniqueLabelFolderPaths(paths);
   const pathKey = normalizedPaths.join('\u0000');
   const [state, setState] = useState<{
     pathKey: string;
@@ -62,7 +89,10 @@ export function useLabelFoldersIndex(paths: string[], stems: string[]) {
           try {
             const result = await readStemAnnotations(stem, path, true);
             const previous = objects.get(stem) || [];
-            objects.set(stem, [...previous, ...result.annotations]);
+            objects.set(stem, [
+              ...previous,
+              ...result.annotations.map(annotation => ({ ...annotation, sourcePath: path })),
+            ]);
           } catch {
             // Leave unreadable or missing files out of the aggregate index.
           }

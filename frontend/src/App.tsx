@@ -47,6 +47,7 @@ import { hasAnnotationAttributeContent } from './lib/annotationAttributeUtils';
 import { showDialog } from './store/useDialogStore';
 import { toast } from './store/useToastStore';
 import { OperationProgress } from './components/ui/OperationProgress';
+import { uniqueLabelFolderPaths } from './hooks/useLabelFolderIndex';
 
 const getDisplayLocale = (language: string) => language.startsWith('zh') ? 'zh-CN' : 'en-US';
 
@@ -142,6 +143,7 @@ interface DataUpdateSettingsProps {
   sceneGroups: Record<string, Record<string, string>>;
   stems: string[];
   workspacePath?: string | null;
+  labelFolders?: string[];
 }
 
 interface RepairScanDetail {
@@ -167,6 +169,7 @@ function DataUpdateSettings({
   sceneGroups,
   stems,
   workspacePath,
+  labelFolders = [],
 }: DataUpdateSettingsProps) {
   const { t } = useTranslation();
   const [selectedTypes, setSelectedTypes] = useState<DataRepairType[]>([
@@ -189,14 +192,19 @@ function DataUpdateSettings({
   const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
   const [operationStage, setOperationStage] = useState({ index: 1, count: 1 });
 
-  const saveDirs = workspacePath
-    ? [workspacePath]
-    : (folders || []).map((folder: any) => folder.path).filter(Boolean);
   const imageFolders = (folders || []).filter((folder: any) => String(folder.path || '').trim());
   const mainFolder = (folders || []).find(
     (folder: any) => folder.id === (views || []).find((view: any) => view.isMain)?.folderId,
   ) || folders?.[0];
-  const hasProject = stems.length > 0 && saveDirs.length > 0;
+  const saveDirs = uniqueLabelFolderPaths([
+    ...labelFolders,
+    ...(workspacePath ? [workspacePath] : []),
+  ]);
+  const repairDirs = saveDirs.length > 0
+    ? saveDirs
+    : imageFolders.map((folder: any) => folder.path).filter(Boolean);
+  const mainAnnotationDirectory = workspacePath || mainFolder?.path || '';
+  const hasProject = stems.length > 0 && repairDirs.length > 0;
 
   const summarizeRepairResult = (result: any): RepairSummary => {
     const details = (result?.details || {}) as RepairScanDetails;
@@ -297,7 +305,7 @@ function DataUpdateSettings({
       let loadedObjects = 0;
       setOperationStage({ index: 2, count: 2 });
       if (addedStems.length > 0) {
-        const annotationDirectory = workspacePath || mainFolder?.path || '';
+        const annotationDirectory = mainAnnotationDirectory;
         if (annotationDirectory) {
           setOperationProgress({ current: 0, total: addedStems.length });
           const loaded = await loadProjectAnnotationsForStems(
@@ -348,7 +356,7 @@ function DataUpdateSettings({
     setRepairResult(null);
     try {
       const result = await repairData(
-        saveDirs,
+        repairDirs,
         stems,
         selectedTypes,
         getMainImagePaths(),
@@ -393,7 +401,7 @@ function DataUpdateSettings({
     setRepairResult(null);
     try {
       const result = await repairData(
-        saveDirs,
+        repairDirs,
         stems,
         selectedTypes,
         getMainImagePaths(),
@@ -662,6 +670,7 @@ export default function App() {
     views,
     sceneGroups,
     resetProject,
+    labelFolders,
   } = useStore();
   const annotationLastSavedTime = useStore((s) => s.annotationLastSavedTime);
   const [taxonomyCacheTimestamp, setTaxonomyCacheTimestamp] = useState<string | null>(null);
@@ -1264,6 +1273,7 @@ export default function App() {
                     sceneGroups={sceneGroups as Record<string, Record<string, string>>}
                     stems={stems}
                     workspacePath={workspacePath}
+                  labelFolders={labelFolders}
                   />
                 </SettingsSection>
 

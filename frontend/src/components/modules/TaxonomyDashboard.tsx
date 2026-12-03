@@ -20,6 +20,7 @@ import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import { useTranslation } from 'react-i18next';
 import { ATTRIBUTE_COLUMN_PALETTE, TAXONOMY_COLORS } from '../../config/colors';
 import { showDialog, useDialogStore, type DialogOptions, type DialogResultDetail } from '../../store/useDialogStore';
+import { getSecondaryLabelFolderPaths, uniqueLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
 
 interface TaxonomyDashboardProps {
   onClose?: () => void;
@@ -86,10 +87,12 @@ const getTaxonomyViewStateKey = (
   projectMetaPath?: unknown,
   workspacePath?: unknown,
   projectName?: unknown,
+  labelFolders?: readonly string[],
 ) => {
   const projectIdentity = [projectMetaPath, workspacePath, projectName]
     .find((value) => typeof value === 'string' && value.trim()) || 'default';
-  return `${TAXONOMY_VIEW_STATE_PREFIX}:${encodeURIComponent(String(projectIdentity).trim())}`;
+  const labelIdentity = (labelFolders || []).join('\n');
+  return `${TAXONOMY_VIEW_STATE_PREFIX}:${encodeURIComponent(`${String(projectIdentity).trim()}|labels:${labelIdentity}`)}`;
 };
 
 const readTaxonomyViewState = (key: string): TaxonomyDashboardViewState | null => {
@@ -1295,13 +1298,32 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     taxonomyAttributes = [], addTaxonomyAttribute, upsertTaxonomyAttributes, updateTaxonomyAttribute, deleteTaxonomyAttribute,
     annotations = [], folders, views, sceneGroups, projectMetaPath, projectName, setCurrentStem, setActiveModule, classOrder, setClassOrder, attributeOrder, setAttributeOrder,
     activeAnnotationId = null, selectedAnnotationIds = [],
-    mergeTaxonomyClassesWithAttributes, stems, workspacePath, setPendingAnnotationFocus
+    mergeTaxonomyClassesWithAttributes, stems, workspacePath, labelFolders = [], setPendingAnnotationFocus
   } = useStore() as any;
+
+  const secondaryLabelFolderPaths = useMemo(
+    () => getSecondaryLabelFolderPaths(labelFolders, workspacePath),
+    [labelFolders, workspacePath],
+  );
+  const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems);
+  const aggregateAnnotations = useMemo(() => {
+    if (!secondaryLabelFolderIndex.ready) return annotations;
+    const byStem = new Map<string, Annotation[]>();
+    annotations.forEach((annotation: Annotation) => {
+      const current = byStem.get(annotation.stem) || [];
+      current.push(annotation);
+      byStem.set(annotation.stem, current);
+    });
+    secondaryLabelFolderIndex.objects?.forEach((folderAnnotations, stem) => {
+      byStem.set(stem, [...(byStem.get(stem) || []), ...folderAnnotations]);
+    });
+    return Array.from(byStem.values()).flat();
+  }, [annotations, secondaryLabelFolderIndex.objects, secondaryLabelFolderIndex.ready]);
 
   const openDialog = useDialogStore((s) => s.openDialog);
   const taxonomyViewStateKey = useMemo(
-    () => getTaxonomyViewStateKey(projectMetaPath, workspacePath, projectName),
-    [projectMetaPath, projectName, workspacePath],
+    () => getTaxonomyViewStateKey(projectMetaPath, workspacePath, projectName, labelFolders),
+    [labelFolders, projectMetaPath, projectName, workspacePath],
   );
   const [restoredViewStateKey, setRestoredViewStateKey] = useState<string | null>(null);
   const restoredPreviewStemRef = useRef<string | null>(null);
@@ -1786,11 +1808,24 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     return stems.find((s: string) => s === stem || s.startsWith(stem)) || stem;
   }, [stems]);
 
+  const previewView = useMemo(
+    () => views?.find((view: any) => view.id === previewViewId)
+      || views?.find((view: any) => view.isMain)
+      || views?.[0],
+    [previewViewId, views],
+  );
+  const previewLabelSource = previewView?.labelSource || 'workspace';
+
   const getWorkspaceJsonPath = useCallback((stem: string) => {
     const resolved = resolveStoreStem(stem);
-    const base = String(workspacePath || '').replace(/[\\/]+$/, '');
+    const annotationDirectory = previewLabelSource === 'none'
+      ? ''
+      : previewLabelSource !== 'workspace'
+        ? previewLabelSource
+        : workspacePath;
+    const base = String(annotationDirectory || '').replace(/[\\/]+$/, '');
     return base ? `${base}/${resolved}.json` : '';
-  }, [resolveStoreStem, workspacePath]);
+  }, [previewLabelSource, resolveStoreStem, workspacePath]);
 
   const classSceneStems = useMemo(
     () => activeClass ? (statsData?.classes?.[activeClass.name]?.stems || []) : [],
@@ -2204,11 +2239,6 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     return () => { cancelled = true; };
   }, [loadPreviewDataForStem, previewFilterKey, previewSceneStemsKey, previewStem, statsStatus, t]);
 
-  const previewView = useMemo(
-    () => views?.find((v: any) => v.id === previewViewId) || views?.find((v: any) => v.isMain) || views?.[0],
-    [views, previewViewId]
-  );
-
   const previewFolder = useMemo(
     () => folders?.find((f: any) => f.id === previewView?.folderId),
     [folders, previewView]
@@ -2287,8 +2317,12 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   );
 
   const getSaveDirs = (): string[] => {
-      if (workspacePath) return [workspacePath];
-      return folders.map((f: any) => f.path).filter(Boolean);
+    const activeLabelDirs = uniqueLabelFolderPaths([
+      ...labelFolders,
+      ...(workspacePath ? [workspacePath] : []),
+    ]);
+    if (activeLabelDirs.length > 0) return activeLabelDirs;
+    return folders.map((f: any) => f.path).filter(Boolean);
   };
 
   const handleOpenPreviewScene = useCallback((stem: string) => {
@@ -2394,10 +2428,17 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
       return;
     }
 
-    setPendingAnnotationFocus({
-      stem: matchedStem,
-      index: annotation.sourceIndex ?? sceneObjectIndex,
-    });
+    if (annotation.sourcePath) {
+      // The main canvas edits the Main Workspace. A secondary-folder row can
+      // still navigate to its scene, but must not use that folder's shape
+      // index to focus a potentially different main-workspace object.
+      setPendingAnnotationFocus(null);
+    } else {
+      setPendingAnnotationFocus({
+        stem: matchedStem,
+        index: annotation.sourceIndex ?? sceneObjectIndex,
+      });
+    }
     onClose?.();
     setTimeout(() => {
       setCurrentStem(matchedStem);
@@ -2892,7 +2933,16 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     };
 
     void initializeTaxonomyData();
-  }, [folders, workspacePath]);
+  }, [folders, labelFolders, workspacePath]);
+
+  useEffect(() => {
+    // The table is snapshot-based. Reload it once the read-only secondary
+    // folder index is ready so the initial snapshot covers the full active
+    // workspace set rather than only the main folder.
+    if (secondaryLabelFolderIndex.ready) {
+      setAnnotationTableReloadToken((current) => current + 1);
+    }
+  }, [secondaryLabelFolderIndex.ready]);
 
   useEffect(() => { 
     if (activeClass) { 
@@ -4455,7 +4505,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
         {activeTab === 'annotationTable' && (
           <AnnotationTable
             key={taxonomyViewStateKey}
-            annotations={annotations}
+            annotations={aggregateAnnotations}
             taxonomyClasses={taxonomyClasses}
             taxonomyAttributes={taxonomyAttributes}
             onOpenAnnotation={handleOpenAnnotationFromTable}

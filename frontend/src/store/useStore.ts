@@ -115,6 +115,8 @@ export interface Annotation {
   track_id?: string | number | null; // 🌟 新增：追踪ID
   flags?: Record<string, any>;       // 🌟 新增：个体标志位
   sourceIndex?: number;              // 原始 JSON shapes 中的序号，用于跨窗口定位对象
+  /** Read-only provenance for objects indexed from a secondary label folder. */
+  sourcePath?: string;
 }
 
 const mergeDirtyAnnotationStems = (
@@ -535,10 +537,14 @@ export const useStore = create<AppState>()(
            },
         }));
         const loadedLabelFolders = uniqueWorkspacePaths(meta.labelFolders ?? []);
+        const viewLabelFolders = loadedViews
+          .map(view => view.labelSource)
+          .filter((source): source is string => isExplicitLabelFolderSource(source));
         const mainViewLabelFolder = loadedViews.find(view => view.isMain && isExplicitLabelFolderSource(view.labelSource))?.labelSource;
-        const normalizedLabelFolders = mainViewLabelFolder && !loadedLabelFolders.some(path => normalizeWorkspacePath(path) === normalizeWorkspacePath(mainViewLabelFolder))
-          ? [...loadedLabelFolders, mainViewLabelFolder]
-          : loadedLabelFolders;
+        const normalizedLabelFolders = uniqueWorkspacePaths([
+          ...loadedLabelFolders,
+          ...viewLabelFolders,
+        ]);
 
         set({
           projectName: meta.projectName || 'Untitled Project',
@@ -631,11 +637,23 @@ export const useStore = create<AppState>()(
       setViews: (importedViews) => set((state) => {
         const nextViews = importedViews.slice(0, 9).map(normalizeViewCrop);
         const mainViewLabelFolder = nextViews.find(view => view.isMain && isExplicitLabelFolderSource(view.labelSource))?.labelSource;
+        const viewLabelFolders = nextViews
+          .map(view => view.labelSource)
+          .filter((source): source is string => isExplicitLabelFolderSource(source));
+        const nextLabelFolders = uniqueWorkspacePaths([...state.labelFolders, ...viewLabelFolders]);
         if (importedViews.length > 9) {
           console.warn("Imported project has too many views, truncating to 9.");
-          return { views: nextViews, workspacePath: mainViewLabelFolder || state.workspacePath }; // 强行截断只保留前 9 个
+          return {
+            views: nextViews,
+            labelFolders: nextLabelFolders,
+            workspacePath: mainViewLabelFolder || state.workspacePath,
+          }; // 强行截断只保留前 9 个
         }
-        return { views: nextViews, workspacePath: mainViewLabelFolder || state.workspacePath };
+        return {
+          views: nextViews,
+          labelFolders: nextLabelFolders,
+          workspacePath: mainViewLabelFolder || state.workspacePath,
+        };
       }),
       updateView: (id, data) => set((state) => {
         const nextViews = state.views.map(v => v.id === id ? normalizeViewCrop({ ...v, ...data }) : v);
@@ -643,8 +661,12 @@ export const useStore = create<AppState>()(
         const mainViewLabelFolder = updatedView?.isMain && isExplicitLabelFolderSource(updatedView.labelSource)
           ? updatedView.labelSource
           : undefined;
+        const viewLabelFolders = nextViews
+          .map(view => view.labelSource)
+          .filter((source): source is string => isExplicitLabelFolderSource(source));
         return {
           views: nextViews,
+          labelFolders: uniqueWorkspacePaths([...state.labelFolders, ...viewLabelFolders]),
           ...(mainViewLabelFolder ? { workspacePath: mainViewLabelFolder } : {}),
         };
       }),
