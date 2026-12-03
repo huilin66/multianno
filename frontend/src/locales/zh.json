@@ -558,6 +558,7 @@
       "metaPathNotReady": "选择图像文件夹后自动生成"
     },
     "steps": {
+      "labels": "标注文件夹",
       "folders": "图像文件夹",
       "views": "视图",
       "workspace": "工作空间",
@@ -601,6 +602,11 @@
       "addView": "添加视图",
       "emptyHint": "请配置视图开始使用",
       "sourceFolder": "源文件夹",
+      "labelSource": "标注来源",
+      "addLabelFolder": "添加标注文件夹",
+      "removeLabelFolder": "移除标注文件夹",
+      "noLabelSource": "无",
+      "labelFileUnavailable": "标注文件不可用",
       "selectFolder": "选择文件夹",
       "channels": "通道",
       "colormap": "颜色映射",

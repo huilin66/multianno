@@ -37,6 +37,7 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
         schemaVersion: 2,
         projectName: state.projectName || "Untitled Project",
         workspacePath: state.workspacePath || '',
+        labelFolders: state.labelFolders,
         sceneGroups: sceneGroups || {},
         taxonomyClasses: taxonomyClasses || [],
         classOrder: normalizedClassOrder,
@@ -66,6 +67,7 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
             id: v.isMain ? 'main view' : `aug view ${i}`, 
             "folder id": fIndex >= 0 ? fIndex + 1 : 'Unknown',
             bands: v.bands,
+            labelSource: v.labelSource,
             renderMode: v.bands.length === 3 ? 'rgb' : (v.colormap || 'gray'),
             isMain: v.isMain,
             transform: {

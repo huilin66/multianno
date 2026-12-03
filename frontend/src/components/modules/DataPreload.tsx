@@ -86,6 +86,8 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   } = useStore();
 
   const [activeStep, setActiveStep] = useState('folders');
+  const labelFolders = useStore(s => s.labelFolders);
+  const [labelExplorerOpen, setLabelExplorerOpen] = useState(false);
   const [placeholders, setPlaceholders] = useState<{ id: string; path: string; suffix: string }[]>([]);
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [activePlaceholderId, setActivePlaceholderId] = useState<string | null>(null);
@@ -322,6 +324,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   const steps = useMemo(() => {
     const baseSteps = [
     { id: 'folders', label: t('dataPreload.steps.folders'), required: true },
+    { id: 'labels', label: t('dataPreload.steps.labels'), required: false },
     { id: 'views', label: t('dataPreload.steps.views'), required: true },
     { id: 'workspace', label: t('dataPreload.steps.workspace'), required: true },
     ];
@@ -338,6 +341,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     if (activeStep === stepId) return 'current';
     switch (stepId) {
       case 'folders': return folders.length > 0 ? 'done' : 'pending';
+      case 'labels': return labelFolders.length ? 'done' : 'pending';
       case 'views': return views.length > 0 ? 'done' : 'pending';
       case 'workspace': return workspaceHasJson || isWorkspaceCustom || !!defaultWorkspacePath ? 'done' : 'pending';
       case 'import': return annotationDetectionState === 'done' ? 'done' : 'pending';
@@ -1295,6 +1299,35 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
           </div>
         );
 
+      case 'labels':
+        return (
+          <div className="space-y-3">
+            {labelFolders.map(path => (
+              <div key={path} className="flex items-center gap-2 rounded-md border p-2">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>{path}</span>
+                <Button variant="ghost" size="icon" aria-label={t('dataPreload.views.removeLabelFolder')}
+                  onClick={() => useStore.setState(state => ({
+                    labelFolders: state.labelFolders.filter(folder => folder !== path),
+                    views: state.views.map(view => view.labelSource === path ? { ...view, labelSource: 'none' } : view),
+                  }))}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <Button variant="outline" onClick={() => setLabelExplorerOpen(true)}>{t('dataPreload.views.addLabelFolder')}</Button>
+            <FileExplorerDialog open={labelExplorerOpen} selectType="dir" initialPath={labelFolders.at(-1) || '/'}
+              onClose={() => setLabelExplorerOpen(false)}
+              onConfirm={paths => {
+                const path = paths[0]?.trim();
+                if (path) useStore.setState(state => ({
+                  labelFolders: state.labelFolders.some(folder => normalizeComparablePath(folder) === normalizeComparablePath(path))
+                    ? state.labelFolders : [...state.labelFolders, path],
+                }));
+                setLabelExplorerOpen(false);
+              }} />
+          </div>
+        );
+
       case 'views':
         return (
           <div className="space-y-4">
@@ -1345,6 +1378,17 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                         </SelectContent>
                       </Select>
                     </div>
+
+                    <label className="flex items-center gap-3 text-xs">
+                      {t('dataPreload.views.labelSource')}
+                      <select className="min-w-0 flex-1 rounded-md border bg-background p-1.5"
+                        value={view.labelSource ?? 'workspace'}
+                        onChange={event => updateView(view.id, { labelSource: event.target.value })}>
+                        <option value="workspace">Workspace</option>
+                        <option value="none">{t('dataPreload.views.noLabelSource')}</option>
+                        {labelFolders.map(path => <option key={path} value={path}>{path}</option>)}
+                      </select>
+                    </label>
 
                     {view.folderId && (
                       <div className="space-y-2">
@@ -1578,7 +1622,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                       <Plus className="w-3.5 h-3.5 mr-1.5" />{t('dataPreload.views.addView')}
                     </Button>
                   )}
-                  <Button variant="ghost" size="sm"
+                  {activeStep !== 'labels' && <Button variant="ghost" size="sm"
                     disabled={(activeStep === 'folders' && folders.length === 0) || (activeStep === 'views' && views.length === 0)}
                     onClick={() => {
                       if (activeStep === 'folders') { clearFolders(); setInferredData({}); }
@@ -1597,7 +1641,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                       }
                     }}>
                     <RotateCcw className="w-3.5 h-3.5 mr-1.5" />{t('common.reset')}
-                  </Button>
+                  </Button>}
                 </div>
               </div>
 

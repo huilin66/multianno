@@ -7,6 +7,7 @@ import { generateProjectMetaConfig } from '../lib/projectUtils';
 export function useMetaAutoSave() {
   const [metaSaveStatus, setMetaSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const workspacePath = useStore((s) => s.workspacePath);
+  const labelFolders = useStore((s) => s.labelFolders);
   const projectMetaPath = useStore((s) => s.projectMetaPath);
   const taxonomyClasses = useStore((s) => s.taxonomyClasses);
   const classOrder = useStore((s) => s.classOrder);
@@ -30,12 +31,13 @@ export function useMetaAutoSave() {
     // 🌟 生成当前快照
     const currentSnapshot = JSON.stringify({
       workspacePath,
+      labelFolders,
       taxonomyClasses: taxonomyClasses.map(c => ({ id: c.id, name: c.name, color: c.color })),
       classOrder,
       taxonomyAttributes: taxonomyAttributes.map(a => ({ id: a.id, name: a.name, options: a.options })),
       sceneGroups,
       folders: folders.map(f => f.path).sort(),
-      views: views.map(v => ({ id: v.id, folderId: v.folderId, bands: v.bands, isMain: v.isMain })),
+      views: views.map(v => ({ id: v.id, folderId: v.folderId, bands: v.bands, isMain: v.isMain, labelSource: v.labelSource })),
     });
 
     // 🌟 首次：记录初始快照，不触发保存
@@ -56,6 +58,7 @@ export function useMetaAutoSave() {
   }, [
     projectMetaPath,
     workspacePath,
+    labelFolders,
     taxonomyClasses,
     classOrder,
     taxonomyAttributes,
@@ -91,7 +94,7 @@ export function useMetaAutoSave() {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [isDirtyRef.current, projectMetaPath, classOrder]);
+  }, [isDirtyRef.current, projectMetaPath, classOrder, labelFolders, views]);
 
   return { 
     metaSaveStatus, 

@@ -42,6 +42,7 @@ export interface ProjectMetaContract {
   schemaVersion: number;
   projectName: string;
   workspacePath: string;
+  labelFolders?: string[];
   sceneGroups?: Record<string, Record<string, string>>;
   folders: {
     Id: number;                  
@@ -71,6 +72,7 @@ export interface ProjectMetaContract {
   views: {
     id: string;                  
     "folder id": number | string; 
+    labelSource?: string;
     bands: number[];             
     renderMode: 'rgb' | ColormapNames;   
     isMain: boolean;             

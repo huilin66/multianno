@@ -20,7 +20,7 @@ import { X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { createPortal } from 'react-dom';
 import { CURSOR_FOCUS, CURSOR_DRAG } from '../../lib/cursors';
 import { TAXONOMY_COLORS } from '../../config/colors';
-import { reloadProjectAnnotation } from '../../lib/annotationUtils';
+import { readStemAnnotations, reloadProjectAnnotation } from '../../lib/annotationUtils';
 import { createAnnotationId } from '../../lib/annotationIds';
 import { showDialog } from '../../store/useDialogStore';
 import { toast } from '../../store/useToastStore';
@@ -259,6 +259,30 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
   const [hoverPos, setHoverPos] = useState<{ x: number, y: number } | null>(null);
 // 🌟 新增：漫游 (Pan) 状态记录
   const [isPanning, setIsPanning] = useState(false);
+  const labelSourcePaths = useStore(state => JSON.stringify(
+    [...new Set(state.views.map(view => view.labelSource)
+      .filter(source => source && source !== 'workspace' && source !== 'none'))],
+  ));
+  const [referenceLabels, setReferenceLabels] = useState<{
+    stem: typeof currentStem;
+    sources: Record<string, Awaited<ReturnType<typeof readStemAnnotations>>['annotations'] | null>;
+  }>();
+
+  useEffect(() => {
+    if (!currentStem) return;
+    let cancelled = false;
+    const paths: string[] = JSON.parse(labelSourcePaths);
+    void Promise.all(paths.map(async path => {
+      try {
+        return [path, (await readStemAnnotations(currentStem, path)).annotations] as const;
+      } catch {
+        return [path, null] as const;
+      }
+    })).then(entries => {
+      if (!cancelled) setReferenceLabels({ stem: currentStem, sources: Object.fromEntries(entries) });
+    });
+    return () => { cancelled = true; };
+  }, [currentStem, labelSourcePaths]);
   const [panStart, setPanStart] = useState({ mouseX: 0, mouseY: 0, panX: 0, panY: 0 });
   // 🌟 新增：编辑器设置状态
   // Popover state
@@ -1015,7 +1039,8 @@ const handleAIPredict = async (prompts: SAMPoint[]) => {
     const mainX = (e.clientX - rect.left - viewport.panX) / viewport.zoom;
     const mainY = (e.clientY - rect.top - viewport.panY) / viewport.zoom;
     // 🌟 优先拦截 2：Pan 工具，或者处于 Auto/VQA 模式下的 AI 工具，左键直接变为漫游拖拽！
-    if (tool === 'pan' || (tool === 'ai_anno' && activeAITab !== 'semi')) {
+    const source = views.find(view => view.id === viewId)?.labelSource;
+    if ((source && source !== 'workspace') || tool === 'pan' || (tool === 'ai_anno' && activeAITab !== 'semi')) {
       e.preventDefault();
       setIsPanning(true);
       setPanStart({ mouseX: e.clientX, mouseY: e.clientY, panX: viewport.panX, panY: viewport.panY });
@@ -2331,16 +2356,33 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
           </div>
         ) : (
           <div className="w-full h-full grid gap-4" style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))` }}>
-            {displayViews.map((view: any, index: number) => (
+            {displayViews.map((view: any, index: number) => {
+              const source = view.labelSource ?? 'workspace';
+              const readOnly = source !== 'workspace';
+              const reference = referenceLabels?.stem === currentStem ? referenceLabels?.sources[source] : undefined;
+              return (
               <div key={view.id} className="relative border border-neutral-200 dark:border-neutral-800 bg-neutral-200 dark:bg-black rounded-lg overflow-hidden transition-colors duration-300">
                 <div className={`absolute z-40 px-2 py-1 bg-black/70 text-xs rounded text-neutral-300 transition-all duration-300 ${mouseQuad[view.id]?.tl ? 'top-2 right-2' : 'top-2 left-2'}`}>
                   {view.isMain ? t('view.mainView') : `${t('view.augView')} ${index}`}
+                  {source !== 'workspace' && source !== 'none' && (
+                    <span title={source}> · {source.split(/[\\/]/).filter(Boolean).at(-1)}
+                      {reference === null ? ` · ${t('dataPreload.views.labelFileUnavailable')}` : ''}
+                    </span>
+                  )}
                 </div>
                 
                 <CanvasView
                   key={`${view.id}-${currentStem || 'none'}`}
                   view={view} 
-                  annotations={renderState === 'ready' 
+                  annotations={renderState === 'ready' && readOnly
+                    ? (reference ?? []).map(annotation => ({
+                      ...annotation,
+                      points: annotation.points.map(point => ({
+                        x: point.x * (view.transform?.scaleX ?? 1) + (view.transform?.offsetX ?? 0),
+                        y: point.y * (view.transform?.scaleY ?? 1) + (view.transform?.offsetY ?? 0),
+                      })),
+                    }))
+                    : renderState === 'ready'
                     ? (tempActiveAnno && tempActiveAnno.id !== 'ai_preview' 
                       ? currentAnnotations.map((a: any) => a.id === tempActiveAnno.id ? tempActiveAnno : a) 
                       : currentAnnotations)
@@ -2349,13 +2391,13 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
                     : []
                   }
                   onImageLoaded={handleImageLoaded}
-                  activeAnnotationId={activeAnnotationId}
-                  selectedAnnotationIds={selectedAnnotationIds}
-                  selectionBox={selectionBox}
+                  activeAnnotationId={readOnly ? null : activeAnnotationId}
+                  selectedAnnotationIds={readOnly ? [] : selectedAnnotationIds}
+                  selectionBox={readOnly ? null : selectionBox}
                   taxonomyClasses={sortedClasses}
                   taxonomyAttributes={taxonomyAttributes}
-                  currentPoints={currentPoints}
-                  tool={(tool === 'ai_anno' && activeAITab !== 'semi') ? 'pan' : tool}
+                  currentPoints={readOnly ? [] : currentPoints}
+                  tool={readOnly || (tool === 'ai_anno' && activeAITab !== 'semi') ? 'pan' : tool}
                   theme={theme}
                   folders={folders}
                   currentStem={currentStem}
@@ -2364,11 +2406,11 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
                   mainHeight={mainHeight}
                   isFullExtent={!!showFullExtent[view.id]}
                   formLabel={formLabel}
-                  pendingAnnotation={tool === 'ai_anno' && tempActiveAnno ? tempActiveAnno : pendingAnnotation}
-                  onDoubleClick={handleDoubleClick}
+                  pendingAnnotation={readOnly ? null : tool === 'ai_anno' && tempActiveAnno ? tempActiveAnno : pendingAnnotation}
+                  onDoubleClick={readOnly ? undefined : handleDoubleClick}
                   onMouseDown={(e: any) => handleMouseDown(e, view.id)}
-                  onMouseMove={(e: any) => handleMouseMove(e, view.id)}
-                  onMouseUp={handleMouseUp}
+                  onMouseMove={(e: any) => { if (!readOnly) handleMouseMove(e, view.id); }}
+                  onMouseUp={readOnly ? undefined : handleMouseUp}
                   hoverPos={hoverPos}
                   onMouseLeave={handleMouseLeave}
                   editorSettings={editorSettings}
@@ -2381,8 +2423,8 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
                   isSingleViewMode={!!focusedViewId}
                   showFullExtent={showFullExtent} // 🌟 修复 2：把裁剪范围控制权传给覆盖层引擎
                   tempViewSettings={tempViewSettings}
-                  cursorStyle={cursorStyle}
-                  aiPrompts={aiPrompts}
+                  cursorStyle={readOnly ? 'grab' : cursorStyle}
+                  aiPrompts={readOnly ? undefined : aiPrompts}
                 />
                 {renderState === 'loading' && (
                   <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
@@ -2393,7 +2435,7 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
                   </div>
                 )}
               </div>
-            ))}
+            ); })}
           </div>
         )}
 

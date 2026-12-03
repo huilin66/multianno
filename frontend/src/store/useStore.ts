@@ -53,6 +53,7 @@ export interface FolderMetadata {
 
 export interface ViewConfig {
   id: string;
+  labelSource?: string;
   folderId: string;
   bands: number[]; 
   isMain: boolean;
@@ -253,6 +254,7 @@ export interface AppState {
   folders: FolderData[];
   views: ViewConfig[];
   workspacePath: string | null;
+  labelFolders: string[];
   stems: string[];
   stemMetadata: Record<string, StemMetadata>; 
   sceneGroups: Record<string, Record<string, string>>;
@@ -407,6 +409,7 @@ export const useStore = create<AppState>()(
       folders: [],
       views: [],
       workspacePath: null,
+      labelFolders: [],
       stems: [],
       stemMetadata: {}, 
       sceneGroups: {},
@@ -535,6 +538,7 @@ export const useStore = create<AppState>()(
           
           views: meta.views.map(v => normalizeViewCrop({
             id: v.id,
+            labelSource: v.labelSource,
             folderId: String(v["folder id"]),
             bands: v.bands,
             isMain: v.isMain,
@@ -548,6 +552,7 @@ export const useStore = create<AppState>()(
              },
           })),
           
+          labelFolders: meta.labelFolders ?? [],
           // 🌟 2. 将计算好的 stems 放入内存，唤醒左侧文件树
           stems: loadedStems,
           
@@ -569,6 +574,7 @@ export const useStore = create<AppState>()(
         folders: [],
         views: [],              // 必须清空视图
         workspacePath: null,
+        labelFolders: [],
         stems: [],
         currentStem: null,      // 类型必须是 null 而不是 ''
         annotations: [],
@@ -1056,6 +1062,7 @@ export const useStore = create<AppState>()(
         folders: state.folders,
         views: state.views,         
         workspacePath: state.workspacePath,
+        labelFolders: state.labelFolders,
         stems: state.stems,
         sceneGroups: state.sceneGroups,
         annotationLastSavedTime: state.annotationLastSavedTime,

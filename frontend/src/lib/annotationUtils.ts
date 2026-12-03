@@ -65,7 +65,7 @@ const getAnnotationPath = (stem: string, mainFolderPath: string) => {
   return `${cleanPath}${stem}.json`;
 };
 
-const readStemAnnotations = async (
+export const readStemAnnotations = async (
   stem: string,
   mainFolderPath: string,
 ): Promise<StemAnnotationLoadResult> => {
