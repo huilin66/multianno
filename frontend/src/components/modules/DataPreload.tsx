@@ -87,7 +87,41 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
   const [activeStep, setActiveStep] = useState('folders');
   const labelFolders = useStore(s => s.labelFolders);
-  const [labelExplorerOpen, setLabelExplorerOpen] = useState(false);
+  const [labelExplorerTarget, setLabelExplorerTarget] = useState<string | null>(null);
+  const [labelFolderPath, setLabelFolderPath] = useState('');
+  const [recentLabelFolders, setRecentLabelFolders] = useState<string[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('multiAnno_recentLabelFolders') || '[]');
+      return Array.isArray(stored) ? stored.filter(path => typeof path === 'string').slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const registerLabelFolder = (input: string, previousPath = '') => {
+    const path = input.trim();
+    if (!path || path === previousPath) return false;
+    const state = useStore.getState();
+    const samePath = (other: string) => normalizeComparablePath(other) === normalizeComparablePath(path);
+    if (state.labelFolders.some(folder => folder !== previousPath && samePath(folder))) return false;
+    useStore.setState({
+      labelFolders: previousPath
+        ? state.labelFolders.map(folder => folder === previousPath ? path : folder)
+        : [...state.labelFolders, path],
+      views: previousPath
+        ? state.views.map(view => view.labelSource === previousPath ? { ...view, labelSource: path } : view)
+        : state.views,
+    });
+    const history = [path, ...recentLabelFolders.filter(folder => !samePath(folder))].slice(0, 5);
+    setRecentLabelFolders(history);
+    try {
+      localStorage.setItem('multiAnno_recentLabelFolders', JSON.stringify(history));
+    } catch {
+      // History is optional when browser storage is unavailable.
+    }
+    setLabelFolderPath('');
+    return true;
+  };
   const [placeholders, setPlaceholders] = useState<{ id: string; path: string; suffix: string }[]>([]);
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [activePlaceholderId, setActivePlaceholderId] = useState<string | null>(null);
@@ -1301,11 +1335,45 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
       case 'labels':
         return (
-          <div className="space-y-3">
+          <div className="space-y-5">
+            {recentLabelFolders.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <History className="size-3" /> {t('dataPreload.folders.recent')}
+                </span>
+                {recentLabelFolders.map(path => (
+                  <button type="button" key={path} title={path} onClick={() => registerLabelFolder(path)}
+                    className="max-w-[200px] truncate rounded border bg-secondary px-2 py-1 text-[10px] hover:bg-secondary/80">
+                    + {path.length > 30 ? '...' + path.slice(-30) : path}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="relative">
+              <Input value={labelFolderPath} onChange={event => setLabelFolderPath(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') registerLabelFolder(labelFolderPath); }}
+                placeholder={t('dataPreload.folders.pathPlaceholder')} className="h-9 pr-9 font-mono text-xs" />
+              <button type="button" aria-label={t('dataPreload.views.addLabelFolder')}
+                onClick={() => setLabelExplorerTarget('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <FolderOpen size={14} />
+              </button>
+            </div>
             {labelFolders.map(path => (
-              <div key={path} className="flex items-center gap-2 rounded-md border p-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>{path}</span>
-                <Button variant="ghost" size="icon" aria-label={t('dataPreload.views.removeLabelFolder')}
+              <div key={path} className="flex items-center gap-2 rounded-lg border bg-muted/20 p-4">
+                <div className="relative min-w-0 flex-1">
+                  <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs"
+                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                    onBlur={event => {
+                      if (!registerLabelFolder(event.currentTarget.value, path)) event.currentTarget.value = path;
+                    }} />
+                  <button type="button" aria-label={t('dataPreload.views.addLabelFolder')}
+                    onClick={() => setLabelExplorerTarget(path)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <FolderOpen size={14} />
+                  </button>
+                </div>
+                <Button variant="ghost" size="icon" className="size-7 shrink-0 text-destructive" aria-label={t('dataPreload.views.removeLabelFolder')}
                   onClick={() => useStore.setState(state => ({
                     labelFolders: state.labelFolders.filter(folder => folder !== path),
                     views: state.views.map(view => view.labelSource === path ? { ...view, labelSource: 'none' } : view),
@@ -1314,16 +1382,18 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                 </Button>
               </div>
             ))}
-            <Button variant="outline" onClick={() => setLabelExplorerOpen(true)}>{t('dataPreload.views.addLabelFolder')}</Button>
-            <FileExplorerDialog open={labelExplorerOpen} selectType="dir" initialPath={labelFolders.at(-1) || '/'}
-              onClose={() => setLabelExplorerOpen(false)}
+            {labelFolders.length === 0 && (
+              <div className="flex flex-col items-center rounded-lg border-2 border-dashed py-8 text-muted-foreground">
+                <UploadCloud className="mb-2 size-8 opacity-50" />
+                <p className="text-xs">{t('dataPreload.views.addLabelFolder')}</p>
+              </div>
+            )}
+            <FileExplorerDialog open={labelExplorerTarget !== null} selectType="dir"
+              initialPath={labelExplorerTarget || labelFolders.at(-1) || '/'}
+              onClose={() => setLabelExplorerTarget(null)}
               onConfirm={paths => {
-                const path = paths[0]?.trim();
-                if (path) useStore.setState(state => ({
-                  labelFolders: state.labelFolders.some(folder => normalizeComparablePath(folder) === normalizeComparablePath(path))
-                    ? state.labelFolders : [...state.labelFolders, path],
-                }));
-                setLabelExplorerOpen(false);
+                if (paths[0]) registerLabelFolder(paths[0], labelExplorerTarget ?? '');
+                setLabelExplorerTarget(null);
               }} />
           </div>
         );
