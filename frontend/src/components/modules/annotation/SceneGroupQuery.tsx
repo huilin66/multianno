@@ -588,13 +588,14 @@ interface Props {
   stems: string[];
   total: number;
   matched: number;
+  sourceNotice?: string;
   objects: ReadonlyMap<string, readonly Annotation[]>;
   classes: { name: string }[];
   attributes: { name: string; options?: string[] }[];
   onApply: (query: QueryGroup) => void;
 }
 
-export function SceneGroupQuery({ query, stems, total, matched, objects, classes, attributes, onApply }: Props) {
+export function SceneGroupQuery({ query, stems, total, matched, objects, classes, attributes, onApply, sourceNotice }: Props) {
   const { t } = useTranslation();
   const statementRef = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(false);
@@ -907,7 +908,10 @@ export function SceneGroupQuery({ query, stems, total, matched, objects, classes
             {t('sceneQuery.valid')} · {t('sceneQuery.preview', { count: preview ?? 0 })}
           </span>
         )}
-        <span className="shrink-0 text-muted-foreground">{t('sceneQuery.applied', { count: matched, total })}</span>
+        <span className="shrink-0 text-muted-foreground" title={sourceNotice}>
+          {t('sceneQuery.applied', { count: matched, total })}
+          {sourceNotice && <span className="block text-[10px]">{sourceNotice}</span>}
+        </span>
       </div>
 
       <div className="sticky bottom-0 z-10 space-y-2 border-t bg-popover pt-2">

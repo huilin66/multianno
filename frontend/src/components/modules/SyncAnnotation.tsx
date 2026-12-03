@@ -274,7 +274,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
     const paths: string[] = JSON.parse(labelSourcePaths);
     void Promise.all(paths.map(async path => {
       try {
-        return [path, (await readStemAnnotations(currentStem, path)).annotations] as const;
+        return [path, (await readStemAnnotations(currentStem, path, true)).annotations] as const;
       } catch {
         return [path, null] as const;
       }
@@ -297,6 +297,27 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
 
   // 🌟 新增：单视图专注模式状态
   const [focusedViewId, setFocusedViewId] = useState<string | null>(null);
+  const [sceneSubset, setSceneSubset] = useState<string[] | null>(null);
+  const sceneSubsetRef = useRef<string[] | null>(null);
+  const updateSceneSubset = useCallback((subset: string[] | null) => {
+    sceneSubsetRef.current = subset;
+    setSceneSubset(subset);
+  }, []);
+  const focusedLabelSource = views.find(view => view.id === focusedViewId)?.labelSource;
+  const focusedReference = Boolean(focusedLabelSource && focusedLabelSource !== 'workspace');
+  const focusedReferenceObjects = useMemo(() => {
+    if (!focusedLabelSource || !focusedReference) return undefined;
+    const view = views.find(item => item.id === focusedViewId);
+    const transform = view?.transform;
+    const items = referenceLabels?.stem === currentStem ? referenceLabels?.sources[focusedLabelSource] : undefined;
+    return (items ?? []).map(annotation => ({
+      ...annotation,
+      points: annotation.points.map(point => ({
+        x: point.x * (transform?.scaleX ?? 1) + (transform?.offsetX ?? 0),
+        y: point.y * (transform?.scaleY ?? 1) + (transform?.offsetY ?? 0),
+      })),
+    }));
+  }, [focusedLabelSource, focusedReference, focusedViewId, referenceLabels, currentStem, views]);
   
   // 🌟 史诗级升级：多图层管理引擎
   const [layerOrder, setLayerOrder] = useState<string[]>([]); // 控制渲染 Z-Index 顺序
@@ -486,6 +507,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
   }, [clipboard, currentStem, pasteOffset]);
   
   const handleDelete = async () => {
+    if (focusedReference) return;
     const state = useStore.getState();
     const activeId = state.activeAnnotationId;
     const normalizedSelectedIds = Array.from(new Set(selectedAnnotationIds.map(String)));
@@ -525,6 +547,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
     }
   };
   const handleClear = async () => {
+    if (focusedReference) return;
     const state = useStore.getState();
     const stem = state.currentStem;
     if (!stem) return;
@@ -755,6 +778,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
 
       e.preventDefault();
 
+      if (focusedReference && ['undo', 'redo', 'paste', 'delete', 'clear'].includes(matchedTool)) return;
       if (matchedTool === 'undo') { handleUndo(); return; }
       if (matchedTool === 'redo') { handleRedo(); return; }
 
@@ -776,7 +800,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isDrawing, handleUndo, handleRedo, handleCopy, handlePaste, selectedAnnotationIds, activeAnnotationId, popoverOpen, floatingObjectEditor]);
+  }, [isDrawing, handleUndo, handleRedo, handleCopy, handlePaste, selectedAnnotationIds, activeAnnotationId, popoverOpen, floatingObjectEditor, focusedReference]);
   // 当切换图片(Stem)时，清空历史栈，防止跨图像撤销产生 Bug
   useEffect(() => {
     setUndonePoints([]);
@@ -1650,13 +1674,15 @@ const handleAIPredict = async (prompts: SAMPoint[]) => {
     }
   };
 
-  const stemIndex = stems.indexOf(currentStem);
+  const navigationStems = sceneSubset ?? stems;
+  const stemIndex = navigationStems.indexOf(currentStem);
   const handlePrevStem = () => {
     const state = useStore.getState();
-    const { stems, currentStem, setCurrentStem } = state;
+    const { currentStem, setCurrentStem } = state;
+    const stems = sceneSubsetRef.current ?? state.stems;
     const idx = stems.indexOf(currentStem);
-    if (idx > 0) {
-      const newStem = stems[idx - 1];
+    const newStem = idx < 0 ? stems.at(-1) : stems[idx - 1];
+    if (newStem) {
       setRenderState('loading');
       setCurrentStem(newStem);
       setActiveAnnotationId(null);
@@ -1665,7 +1691,8 @@ const handleAIPredict = async (prompts: SAMPoint[]) => {
 
   const handleNextStem = () => {
     const state = useStore.getState();
-    const { stems, currentStem, setCurrentStem } = state;
+    const { currentStem, setCurrentStem } = state;
+    const stems = sceneSubsetRef.current ?? state.stems;
     const idx = stems.indexOf(currentStem);
     if (idx < stems.length - 1) {
       const newStem = stems[idx + 1];
@@ -2165,8 +2192,8 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
         {leftPanelOpen ? (
           <LeftToolbar 
             tool={tool} 
-            hasPrev={stemIndex > 0}
-            hasNext={stemIndex < stems.length - 1}
+            hasPrev={stemIndex > 0 || (stemIndex < 0 && navigationStems.length > 0)}
+            hasNext={stemIndex < navigationStems.length - 1}
             canUndo={undoCount > 0 || currentPoints.length > 0}
             canRedo={redoCount > 0 || undonePoints.length > 0}
             canCopy={!!activeAnnotationId}
@@ -2501,6 +2528,9 @@ const handleAutoPredict = async (tags: string[], mappingDict: Record<string, str
             <span className={`h-12 w-1 rounded-full transition-colors ${isRightPanelResizing ? 'bg-blue-500' : 'bg-neutral-300/0 group-hover:bg-blue-400/70 dark:bg-neutral-700/0 dark:group-hover:bg-blue-500/70'}`} />
           </div>
           <RightPanel
+            onSceneSubsetChange={updateSceneSubset}
+            referenceObjects={focusedReferenceObjects}
+            referenceSource={focusedLabelSource}
             panelWidth={rightPanelWidth}
             tool={tool} 
             showFullExtent={showFullExtent} toggleFullExtent={toggleFullExtent} 

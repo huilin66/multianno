@@ -17,8 +17,15 @@ import { COLOR_MAPS } from '../../../config/colors';
 import { ObjectEditorForm } from './ObjectEditorForm'; // 🌟 引入新组件
 import { toast } from '../../../store/useToastStore';
 import { calculateAnnotationOverlap, getAnnotationOverlapBounds } from '../../../lib/annotationOverlap';
+import { useLabelFolderIndex } from '../../../hooks/useLabelFolderIndex';
+import type { Annotation } from '../../../store/useStore';
+
+const EMPTY_SCENE_OBJECTS = new Map<string, Annotation[]>();
 
 export interface RightPanelProps {
+  onSceneSubsetChange?: (stems: string[] | null) => void;
+  referenceObjects?: readonly Annotation[];
+  referenceSource?: string;
   tool: string;
   showFullExtent: Record<string, boolean>;
   toggleFullExtent: (id: string) => void;
@@ -103,6 +110,9 @@ function SectionHeader({
 }
 
 export function RightPanel({ 
+  onSceneSubsetChange,
+  referenceObjects,
+  referenceSource,
   tool, showFullExtent, toggleFullExtent, pushAction, 
   focusedViewId, setFocusedViewId,
   layerOrder, setLayerOrder,
@@ -196,6 +206,10 @@ export function RightPanel({
   const [sceneSearchInput, setSceneSearchInput] = React.useState('');
   const [sceneSearchQuery, setSceneSearchQuery] = React.useState('');
   const [sceneQuery, setSceneQuery] = React.useState<QueryGroup>(EMPTY_QUERY);
+  const labelFolders = useStore(state => state.labelFolders);
+  const [filterSource, setFilterSource] = React.useState('');
+  const sourcePath = labelFolders.includes(filterSource) ? filterSource : '';
+  const referenceIndex = useLabelFolderIndex(sourcePath, stems);
   const [nmsPanelOpen, setNmsPanelOpen] = React.useState(false);
   const [nmsMode, setNmsMode] = React.useState<'iou' | 'ios'>('ios');
   const [nmsThreshold, setNmsThreshold] = React.useState(80);
@@ -216,12 +230,23 @@ export function RightPanel({
     const query = sceneSearchQuery.trim().toLowerCase();
     return (stems as string[]).filter(stem => stem.toLowerCase().includes(query));
   }, [stems, sceneSearchQuery]);
+  const sourceReady = !sourcePath || Boolean(referenceIndex);
+  const queryObjects = sourcePath ? referenceIndex ?? EMPTY_SCENE_OBJECTS : sceneObjects;
+  const queryStems = React.useMemo(() => {
+    if (!sourcePath) return searchedStems;
+    if (!sourceReady) return [];
+    return searchedStems.filter(stem => queryObjects.has(stem));
+  }, [searchedStems, sourcePath, sourceReady, queryObjects]);
   const filteredSceneStems = React.useMemo(
-    () => searchedStems.filter(stem => matchesQuery(sceneQuery, stem, sceneObjects.get(stem) ?? [], taxonomyAttributes)),
-    [searchedStems, sceneQuery, sceneObjects, taxonomyAttributes],
+    () => (sceneQuery.children.length ? queryStems : searchedStems)
+      .filter(stem => matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes)),
+    [searchedStems, queryStems, sceneQuery, queryObjects, taxonomyAttributes],
   );
   const sceneFilterActive = sceneQuery.children.length > 0;
   const sceneSubsetActive = sceneFilterActive || Boolean(sceneSearchQuery.trim());
+  React.useEffect(() => {
+    onSceneSubsetChange?.(sceneSubsetActive ? filteredSceneStems : null);
+  }, [onSceneSubsetChange, sceneSubsetActive, filteredSceneStems]);
   const sceneGlobalPosition = currentStem ? stems.indexOf(currentStem) + 1 : 0;
   const sceneFilteredPosition = currentStem ? filteredSceneStems.indexOf(currentStem) + 1 : 0;
   const sceneGroupBadge = (
@@ -257,7 +282,9 @@ export function RightPanel({
     setExpanded((previous) => ({ ...previous, scenes: true }));
 
     const normalizedQuery = query.toLowerCase();
-    const candidates = (stems as string[]).filter(stem => matchesQuery(sceneQuery, stem, sceneObjects.get(stem) ?? [], taxonomyAttributes));
+    const candidates = (stems as string[]).filter(stem =>
+      (!sceneFilterActive || !sourcePath || (sourceReady && queryObjects.has(stem))) &&
+      matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes));
     const exactMatch = candidates.find(stem => stem.toLowerCase() === normalizedQuery);
     const firstMatch = exactMatch || candidates.find(stem => stem.toLowerCase().includes(normalizedQuery));
     if (firstMatch) {
@@ -1148,6 +1175,31 @@ export function RightPanel({
           </>
         )}
 
+        {referenceObjects ? (
+          <>
+            <SectionHeader title={t('workspace.objects')} icon={Square}
+              isExpanded={expanded.objects} onToggle={() => toggleSection('objects')} badge={referenceObjects.length} />
+            {expanded.objects && (
+              <div className="max-h-[30vh] space-y-1 overflow-auto p-2">
+                <div className="truncate text-xs text-muted-foreground" title={referenceSource}>
+                  {referenceSource} · {t('trackIdWindow.readOnly')}
+                </div>
+                {referenceObjects.map(annotation => (
+                  <button key={annotation.id} type="button"
+                    className="flex w-full items-center gap-2 rounded border p-1.5 text-left text-xs hover:bg-muted"
+                    onClick={() => zoomToAnnotation(annotation)}>
+                    <MapPin className="size-3 shrink-0" />
+                    <span className="truncate">{annotation.label}</span>
+                    {annotation.track_id && <span className="ml-auto truncate">{annotation.track_id}</span>}
+                  </button>
+                ))}
+                {referenceObjects.length === 0 && (
+                  <div className="py-2 text-xs text-muted-foreground">{t('rightPanel.noObjectsFound')}</div>
+                )}
+              </div>
+            )}
+          </>
+        ) : <>
         {/* 4. Active Object Editor (仅选中时显示 Header 和 内容) */}
           <>
             <SectionHeader 
@@ -1496,6 +1548,7 @@ export function RightPanel({
           </div>
         )}
 
+        </>}
         {/* 6. Scene Groups (最大高度限制) */}
         <SectionHeader 
           title={t('workspace.scenegroup')} icon={ImageIcon} 
@@ -1549,12 +1602,24 @@ export function RightPanel({
                   </button>
                 </div>
               )}
+              {onSceneSubsetChange && labelFolders.length > 0 && (
+                <select className="max-w-28 rounded border bg-background text-[10px]"
+                  aria-label={t('dataPreload.views.labelSource')}
+                  title={sourcePath || 'Workspace'} value={sourcePath}
+                  onChange={event => setFilterSource(event.target.value)}>
+                  <option value="">Workspace</option>
+                  {labelFolders.map(path => <option key={path} value={path}>{path.split(/[\\/]/).filter(Boolean).at(-1)}</option>)}
+                </select>
+              )}
+              {sourcePath && !sourceReady && <span className="text-[10px]">{t('dataPreload.views.labelStatsLoading')}</span>}
               <SceneGroupQuery
+                sourceNotice={referenceIndex && referenceIndex.size < stems.length
+                  ? t('dataPreload.views.labelMissingScenes', { count: stems.length - referenceIndex.size }) : undefined}
                 query={sceneQuery}
-                stems={searchedStems}
+                stems={queryStems}
                 total={stems.length}
                 matched={filteredSceneStems.length}
-                objects={sceneObjects}
+                objects={queryObjects}
                 classes={sortedClasses}
                 attributes={taxonomyAttributes}
                 onApply={(query) => {

@@ -1416,7 +1416,10 @@ export default function App() {
         <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 pr-14 border-b border-border shrink-0 flex-row items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
-              <DialogTitle className="min-w-0 truncate">{t('menu.annotationManager')}</DialogTitle>
+              <DialogTitle className="min-w-0 truncate">
+                {t('menu.annotationManager')}
+                {useStore.getState().labelFolders.length > 0 && <span className="ml-2 text-xs text-muted-foreground">Workspace</span>}
+              </DialogTitle>
               <span className="shrink-0 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 dark:border-blue-800 dark:bg-blue-950/40">
                   {t('taxonomyDashboard.footprintView', 'View')}: <strong className="font-mono text-blue-700 dark:text-blue-300">{views.length}</strong>

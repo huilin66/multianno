@@ -11,6 +11,7 @@ import Slider from 'rc-slider';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { getFileContent, exportDataStream, checkDirectoryStatus } from '../../api/client';
 import { saveCurrentAnnotations } from '../../lib/annotationSaveService';
+import { useLabelFolderIndex } from '../../hooks/useLabelFolderIndex';
 import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import { normalizeProgress, type ProgressEvent } from '../../lib/progress';
@@ -105,8 +106,21 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
   const stems = useStore(s => s.stems);
   const currentStem = useStore(s => s.currentStem);
   const annotations = useStore(s => s.annotations);
-  const taxonomyClasses = useStore(s => s.taxonomyClasses) || [];
+  const workspaceClasses = useStore(s => s.taxonomyClasses);
   const workspacePath = useStore(s => s.workspacePath);
+  const labelFolders = useStore(s => s.labelFolders);
+  const [labelSource, setLabelSource] = useState('');
+  const referencePath = labelFolders.includes(labelSource) ? labelSource : '';
+  const referenceIndex = useLabelFolderIndex(referencePath, stems);
+  const sourceLoading = Boolean(referencePath && !referenceIndex);
+  const taxonomyClasses = useMemo(() => {
+    if (!referencePath) return workspaceClasses;
+    const names = new Set<string>();
+    referenceIndex?.forEach(objects => objects.forEach(object => names.add(object.label)));
+    return [...names].sort().map(name => workspaceClasses.find(item => item.name === name) ?? {
+      id: name, name, color: '#737373',
+    });
+  }, [referenceIndex, referencePath, workspaceClasses]);
   const [selectedStems, setSelectedStems] = useState<string[]>([]);
   const lastSelectedStemIndexRef = useRef<number | null>(null);
   const currentStemItemRef = useRef<HTMLDivElement | null>(null);
@@ -168,8 +182,10 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
     [stems, selectedStemSet],
   );
   const annotatedStemSet = useMemo(
-    () => new Set((annotations || []).map((annotation: any) => annotation.stem).filter(Boolean)),
-    [annotations],
+    () => referencePath
+      ? new Set([...(referenceIndex ?? [])].filter(([, objects]) => objects.length > 0).map(([stem]) => stem))
+      : new Set(annotations.map(annotation => annotation.stem).filter(Boolean)),
+    [annotations, referenceIndex, referencePath],
   );
   const currentStemIndex = currentStem ? stems.indexOf(currentStem) : -1;
 
@@ -413,7 +429,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
 
 
   const handleExecute = async () => {
-    if (!targetDir) return;
+    if (!targetDir || sourceLoading) return;
     if (exportStems.length === 0) {
       await showDialog({
         type: 'warning',
@@ -478,7 +494,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
       setExportProgress({ current: 0, total: exportStems.length, percent: 0 });
 
       // 导出端读取的是磁盘 JSON；先等待当前前端修改落盘，避免导出旧标注。
-      await saveCurrentAnnotations();
+      if (!referencePath) await saveCurrentAnnotations();
 
       abortControllerRef.current = new AbortController();
       const signal = abortControllerRef.current.signal;
@@ -535,7 +551,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
 
       if (exportMode === 'dataset') {
         const result = await exportDataStream({
-          source_dirs: [workspacePath],
+          source_dirs: [referencePath || workspacePath],
           target_dir: targetDir,
           task_type: taskType,
           format,
@@ -576,7 +592,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
         }
       } else {
         const result = await exportDataStream({
-          source_dirs: [workspacePath],
+          source_dirs: [referencePath || workspacePath],
           target_dir: targetDir,
           task_type: taskType,
           format,
@@ -767,6 +783,22 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
       case 'scenes':
         return (
           <div className="space-y-4">
+            {labelFolders.length > 0 && (
+              <label className="flex items-center gap-2 text-xs">
+                {t('dataPreload.views.labelSource')}
+                <select className="min-w-0 rounded border bg-background p-1.5" value={referencePath}
+                  disabled={isExporting} onChange={event => setLabelSource(event.target.value)}>
+                  <option value="">Workspace</option>
+                  {labelFolders.map(path => <option key={path} value={path}>{path}</option>)}
+                </select>
+                {sourceLoading && <span>{t('dataPreload.views.labelStatsLoading')}</span>}
+                {referenceIndex && referenceIndex.size < stems.length && (
+                  <span className="text-muted-foreground">
+                    {t('dataPreload.views.labelMissingScenes', { count: stems.length - referenceIndex.size })}
+                  </span>
+                )}
+              </label>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -782,7 +814,7 @@ export function DataExport({ onClose }: { onClose?: () => void }) {
               <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" onClick={selectAllStems}>
                 {t('dataExport.stepScenes.selectAll')}
               </Button>
-              <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" onClick={selectNonEmptyStems}>
+              <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" disabled={sourceLoading} onClick={selectNonEmptyStems}>
                 {t('dataExport.stepScenes.selectNonEmpty')}
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" onClick={clearSelectedStems}>
@@ -1551,7 +1583,7 @@ useEffect(() => {
             )}
           </Button>
           <Button size="sm" className="text-white" onClick={handleExecute}
-            disabled={isExporting || !targetDir || exportStems.length === 0}
+            disabled={isExporting || sourceLoading || !targetDir || exportStems.length === 0}
           >
             {isExporting ? (
               <>{t('dataExport.exporting')}</>

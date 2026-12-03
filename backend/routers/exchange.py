@@ -518,10 +518,16 @@ async def resolve_attribute_config(source_path: str):
 
 @router.get("/read_text")
 async def read_text_file(path: str):
+    return await asyncio.to_thread(_read_text_file, path)
+
+
+def _read_text_file(path: str):
     # Keep this START record immediately before filesystem calls.  If a
     # network share blocks in exists/open, the missing END record identifies
     # the exact file that is holding the request.
-    started = asyncio.get_running_loop().time()
+    from time import perf_counter
+
+    started = perf_counter()
     logger.info("READ_TEXT_START path=%s", shorten(path, 1500))
     try:
         exists = os.path.exists(path)
@@ -535,7 +541,7 @@ async def read_text_file(path: str):
             "READ_TEXT_END path=%s bytes=%d duration_ms=%.1f",
             shorten(path, 1500),
             len(content.encode("utf-8")),
-            (asyncio.get_running_loop().time() - started) * 1000,
+            (perf_counter() - started) * 1000,
         )
         return {"content": content}
     except HTTPException:

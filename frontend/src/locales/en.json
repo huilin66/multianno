@@ -608,6 +608,7 @@
       "noLabelSource": "None",
       "labelFileUnavailable": "Label file unavailable",
       "labelStatsLoading": "Scanning label folder…",
+      "labelMissingScenes": "{{count}} scenes without a readable label file",
       "labelStatsUnavailable": "Could not scan label folder",
       "labelFiles": "{{files}} files",
       "labelObjects": "{{objects}} objects",

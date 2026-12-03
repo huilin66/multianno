@@ -608,6 +608,7 @@
       "noLabelSource": "无",
       "labelFileUnavailable": "标注文件不可用",
       "labelStatsLoading": "正在扫描标注文件夹…",
+      "labelMissingScenes": "{{count}} 个场景没有可读取的标注文件",
       "labelStatsUnavailable": "无法扫描标注文件夹",
       "labelFiles": "{{files}} 个标注文件",
       "labelObjects": "{{objects}} 个对象",

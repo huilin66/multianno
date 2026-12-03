@@ -68,11 +68,15 @@ const getAnnotationPath = (stem: string, mainFolderPath: string) => {
 export const readStemAnnotations = async (
   stem: string,
   mainFolderPath: string,
+  requireShapes = false,
 ): Promise<StemAnnotationLoadResult> => {
   const rawData = await getFileContent(getAnnotationPath(stem, mainFolderPath));
   const data = typeof rawData.content === 'string'
     ? JSON.parse(rawData.content)
     : rawData;
+  if (requireShapes && !Array.isArray(data?.shapes)) {
+    throw new Error('Invalid MultiAnno annotation file');
+  }
   const shapes = Array.isArray(data?.shapes) ? data.shapes : [];
 
   const annotations = shapes
