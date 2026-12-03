@@ -352,7 +352,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   }, [defaultMetaSaveDir, isCreatingProject]);
 
   useEffect(() => {
-    const savedHistory = localStorage.getItem('multiAnno_recentPaths');
+    const savedHistory = localStorage.getItem('multiAnno_recentImageFolders');
     if (savedHistory) {
       try { setRecentPaths(JSON.parse(savedHistory)); }
       catch (e) { console.error("Failed to parse history", e); }
@@ -413,7 +413,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
         }
       });
       const updated = newHistory.slice(0, 5);
-      localStorage.setItem('multiAnno_recentPaths', JSON.stringify(updated));
+      localStorage.setItem('multiAnno_recentImageFolders', JSON.stringify(updated));
       return updated;
     });
   };
@@ -1420,7 +1420,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               </div>
             )}
             <FileExplorerDialog open={labelExplorerTarget !== null} selectType="dir"
-              initialPath={labelExplorerTarget || labelFolders.at(-1) || '/'}
+              initialPath={labelExplorerTarget || ''}
               onClose={() => setLabelExplorerTarget(null)}
               onConfirm={paths => {
                 if (paths[0]) registerLabelFolder(paths[0], labelExplorerTarget ?? '');
