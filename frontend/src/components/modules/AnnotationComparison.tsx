@@ -71,11 +71,11 @@ const FieldCell = ({
     onClick={onClick}
     className={`min-w-0 truncate rounded border px-2 py-1 text-left text-[11px] transition-colors ${
       active
-        ? 'border-primary bg-primary/10 text-foreground'
+        ? 'border-blue-500 bg-blue-100 text-blue-950 shadow-sm dark:border-blue-500 dark:bg-blue-950/45 dark:text-blue-50'
         : diff
-          ? 'border-amber-300/70 bg-amber-50/60 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
-          : 'border-transparent text-muted-foreground hover:border-border hover:bg-muted/60'
-    } ${disabled ? 'cursor-default opacity-50' : 'cursor-pointer'}`}
+          ? 'border-amber-400 bg-amber-50 text-amber-900 hover:border-blue-400 hover:bg-blue-50 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200'
+          : 'border-dashed border-neutral-300 bg-neutral-50/70 text-neutral-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/30'
+    } ${disabled ? 'cursor-default opacity-40' : 'cursor-pointer'}`}
   >
     {children}
   </button>
@@ -1290,12 +1290,12 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   className="grid items-center gap-1 text-[10px]"
                   style={{ gridTemplateColumns: `104px 120px repeat(${sources.length}, minmax(150px, 1fr)) minmax(180px, 260px)` }}
                 >
-                  <div className="text-muted-foreground">{t('annotationComparison.field', 'Field')}</div>
-                  <div className="text-muted-foreground">{t('annotationComparison.output', 'Output')}</div>
+                  <div className="text-[9px] font-bold uppercase tracking-wider pb-1 border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400">{t('annotationComparison.field', 'Field')}</div>
+                  <div className="text-[9px] font-bold uppercase tracking-wider pb-1 border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400">{t('annotationComparison.output', 'Output')}</div>
                   {sources.map((source) => (
-                    <div key={source.path} className="truncate text-muted-foreground" title={source.path}>{source.name}</div>
+                    <div key={source.path} className="text-[9px] font-bold uppercase tracking-wider pb-1 border-b border-neutral-200 dark:border-neutral-700 truncate text-blue-600 dark:text-blue-300" title={source.path}>{source.name}</div>
                   ))}
-                  <div className="text-muted-foreground">{t('annotationComparison.output', 'Output')}</div>
+                  <div className="text-[9px] font-bold uppercase tracking-wider pb-1 border-b border-neutral-200 dark:border-neutral-700 text-blue-600 dark:text-blue-300">{t('annotationComparison.output', 'Output')}</div>
 
                   {/* apply-all row: one button per label source */}
                   <div>{t('annotationComparison.applyAll', 'Apply all')}</div>
@@ -1315,7 +1315,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   <div />
 
                   {/* label */}
-                  <div>{t('annotationComparison.label', 'Class')}</div>
+                  <div className="border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{t('annotationComparison.label', 'Class')}</div>
                   <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{activeObject.output.label}</div>
                   {renderSourceCells(activeObject, 'label', memberValues(activeObject, 'label'))}
                   <select
@@ -1327,7 +1327,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   </select>
 
                   {/* geometry */}
-                  <div>{t('annotationComparison.geometry', 'Geometry')}</div>
+                  <div className="border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{t('annotationComparison.geometry', 'Geometry')}</div>
                   <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{t('annotationComparison.points', 'points')}: {activeObject.output.points.length}</div>
                   {sources.map((source) => {
                     const member = activeObject.members[source.path];
@@ -1349,7 +1349,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   </div>
 
                   {/* track id */}
-                  <div>{t('annotationComparison.trackId', 'Track ID')}</div>
+                  <div className="border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{t('annotationComparison.trackId', 'Track ID')}</div>
                   <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue(activeObject.output.track_id)}</div>
                   {renderSourceCells(activeObject, 'track_id', memberValues(activeObject, 'track_id'))}
                   <Input
@@ -1359,7 +1359,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   />
 
                   {/* group id */}
-                  <div>{t('annotationComparison.groupId', 'Group ID')}</div>
+                  <div className="border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{t('annotationComparison.groupId', 'Group ID')}</div>
                   <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue(activeObject.output.group_id)}</div>
                   {renderSourceCells(activeObject, 'group_id', memberValues(activeObject, 'group_id'))}
                   <Input
@@ -1371,7 +1371,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   {/* flags */}
                   {(['difficult', 'occluded'] as const).map((field) => (
                     <React.Fragment key={field}>
-                      <div>{t(`annotationComparison.${field}`, field)}</div>
+                      <div className="border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{t(`annotationComparison.${field}`, field)}</div>
                       <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue((activeObject.output as any)[field])}</div>
                       {renderSourceCells(activeObject, field, memberValues(activeObject, field), (value) => (value ? 'true' : 'false'))}
                       <label className="flex items-center gap-1 text-[11px]">
@@ -1390,7 +1390,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                     const outputValue = activeObject.output.attributes?.[key];
                     return (
                       <React.Fragment key={`attr-${key}`}>
-                        <div className="truncate" title={key}>{key}</div>
+                        <div className="truncate border-r border-neutral-200 pr-2 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300" title={key}>{key}</div>
                         <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300" title={formatValue(outputValue)}>{formatValue(outputValue)}</div>
                         {renderSourceCells(activeObject, 'attributes', memberValues(activeObject, 'attributes', key), formatValue, key)}
                         {definition?.type === 'select' && definition.options?.length ? (
