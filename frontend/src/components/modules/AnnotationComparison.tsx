@@ -753,7 +753,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                       </div>
                     ) : candidateSources.map((path) => {
                       const checked = selectedSources.includes(path);
-                      const order = selectedSources.indexOf(path);
                       return (
                         <label
                           key={path}
@@ -762,11 +761,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                           }`}
                         >
                           <input type="checkbox" checked={checked} onChange={() => toggleSource(path)} />
-                          <span className={`flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-bold ${
-                            checked ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                          }`}>
-                            {order >= 0 ? String.fromCharCode(65 + order) : '–'}
-                          </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="truncate text-xs font-semibold">{basename(path)}</span>
