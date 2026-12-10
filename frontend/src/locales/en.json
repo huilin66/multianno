@@ -95,6 +95,8 @@
     "noObjects": "No objects in this view.",
     "objectEditor": "Object Editor",
     "useDefault": "Use default",
+    "applyAll": "Apply all",
+    "saving": "Saving...",
     "skip": "Skip",
     "markUnchecked": "Mark unchecked",
     "markChecked": "Mark checked",

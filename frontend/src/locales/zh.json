@@ -95,6 +95,8 @@
     "noObjects": "当前视图没有对象。",
     "objectEditor": "对象编辑器",
     "useDefault": "使用默认",
+    "applyAll": "全部应用",
+    "saving": "保存中...",
     "skip": "跳过",
     "markUnchecked": "标为未检查",
     "markChecked": "标为已检查",

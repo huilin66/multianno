@@ -11,9 +11,10 @@ import {
   ChevronRight,
   Check,
   CircleDot,
+  Edit3,
   FolderOpen,
-  Loader2,
-  Save,
+  Image as ImageIcon,
+  Square,
   TriangleAlert,
 } from 'lucide-react';
 
@@ -90,6 +91,60 @@ const pointsKey = (points: { x: number; y: number }[] | undefined) => (
   (points || []).map((point) => `${Math.round(point.x * 100) / 100},${Math.round(point.y * 100) / 100}`).join(';')
 );
 
+
+function ComparisonSectionHeader({
+  title,
+  icon: Icon,
+  expanded,
+  onToggle,
+  badge,
+  actionNode,
+}: {
+  title: string;
+  icon: React.ElementType;
+  expanded: boolean;
+  onToggle: () => void;
+  badge?: React.ReactNode;
+  actionNode?: React.ReactNode;
+}) {
+  return (
+    <div
+      onClick={onToggle}
+      className={`h-10 px-2.5 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-700 cursor-pointer hover:bg-neutral-200/70 dark:hover:bg-neutral-700 transition-colors shrink-0 ${
+        expanded ? 'bg-blue-50 dark:bg-blue-900/35' : 'bg-neutral-100 dark:bg-neutral-800'
+      }`}
+    >
+      <div className="min-w-0 flex items-center gap-2">
+        <Icon className={`w-3.5 h-3.5 ${expanded ? 'text-blue-500' : 'text-neutral-500 dark:text-neutral-300'}`} />
+        <h3 className={`truncate font-bold text-[10px] uppercase tracking-wider ${
+          expanded ? 'text-blue-600 dark:text-blue-300' : 'text-neutral-600 dark:text-neutral-200'
+        }`}>
+          {title}
+        </h3>
+        {badge !== undefined && (
+          <span className={`ml-2 px-1.5 py-0.5 rounded-full text-[9px] font-mono ${
+            expanded
+              ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+              : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-200'
+          }`}>
+            {badge}
+          </span>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {actionNode && (
+          <div className="min-w-0" onClick={(event) => event.stopPropagation()}>
+            {actionNode}
+          </div>
+        )}
+        <ChevronRight className={`w-3.5 h-3.5 transition-transform duration-200 ${
+          expanded ? 'rotate-90 text-blue-500' : 'text-neutral-500 dark:text-neutral-300'
+        }`} />
+      </div>
+    </div>
+  );
+}
+
 export function AnnotationComparison({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
 
@@ -138,6 +193,10 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
   const [currentStem, setCurrentStem] = useState<string | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [filter, setFilter] = useState<ObjectFilter>('all');
+  const [expandedSections, setExpandedSections] = useState({ scenes: true, objects: true, editor: true });
+  const toggleSection = (key: 'scenes' | 'objects' | 'editor') => {
+    setExpandedSections((previous) => ({ ...previous, [key]: !previous[key] }));
+  };
   const [viewport, setViewport] = useState(EMPTY_VIEWPORT);
   const [dirtyStems, setDirtyStems] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -287,6 +346,13 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
       edited: true,
       choice: { ...object.choice, [choiceKey]: sourcePath },
     };
+  }, []);
+
+  const applyAllFromSource = useCallback((object: ComparisonObject, sourcePath: string) => {
+    const next = applySourceToOutput(object, sourcePath);
+    return next
+      ? { ...object, output: next, status: 'checked' as const, edited: true, choice: { ...object.choice, __all: sourcePath } }
+      : object;
   }, []);
 
   const setManualField = useCallback((
@@ -523,6 +589,8 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
         ));
       }
 
+      const checkedObjects = objects.map((object) => ({ ...object, status: 'checked' as const }));
+      const nextByStem = { ...scanResult.byStem, [currentStem]: checkedObjects };
       await saveProjectMeta({
         file_path: joinPath(runDir, 'review_state.json'),
         content: buildReviewState({
@@ -531,10 +599,21 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           sources,
           defaultSourceId,
           config: { iouThreshold, classAware: true },
-          byStem: scanResult.byStem,
+          byStem: nextByStem,
         }),
       });
 
+      setScanResult((previous) => (
+        previous
+          ? {
+            ...previous,
+            byStem: {
+              ...previous.byStem,
+              [currentStem]: (previous.byStem[currentStem] || []).map((object) => ({ ...object, status: 'checked' as const })),
+            },
+          }
+          : previous
+      ));
       setLastSavedAt(new Date().toLocaleTimeString());
       setDirtyStems((previous) => {
         const next = new Set(previous);
@@ -1046,13 +1125,16 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <aside className="flex w-[320px] shrink-0 flex-col border-l">
-          <section className="shrink-0 border-b">
-            <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span>{t('annotationComparison.sceneGroup', 'Scene Group')}</span>
-              <span>{scanResult?.summary.stemsWithObjects || 0}</span>
-            </div>
-            <div className="max-h-36 overflow-y-auto px-1.5 pb-1.5">
+        <aside className="flex w-[320px] shrink-0 flex-col border-l border-neutral-200 dark:border-neutral-700">
+          <ComparisonSectionHeader
+            title={t('annotationComparison.sceneGroup', 'Scene Group')}
+            icon={ImageIcon}
+            expanded={expandedSections.scenes}
+            onToggle={() => toggleSection('scenes')}
+            badge={scanResult?.summary.stemsWithObjects || 0}
+          />
+          {expandedSections.scenes && (
+            <div className="max-h-[228px] shrink-0 space-y-1 overflow-y-auto bg-neutral-100 p-2 custom-scrollbar dark:bg-black/20">
               {stems.filter((stem) => (scanResult?.byStem[stem] || []).length > 0).map((stem) => {
                 const stats = stemStats[stem] || { total: 0, checked: 0, conflict: 0, singles: 0 };
                 const active = stem === currentStem;
@@ -1061,144 +1143,179 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                     key={stem}
                     type="button"
                     onClick={() => goToStem(stem)}
-                    className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] ${active ? 'bg-primary/10 text-primary' : 'hover:bg-muted'}`}
+                    className={`flex h-[40px] w-full items-center justify-between rounded px-3 py-1.5 text-left text-[11px] transition-all ${
+                      active
+                        ? 'bg-blue-600 font-bold text-white shadow-md'
+                        : 'text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                    }`}
                   >
-                    <span className="min-w-0 flex-1 truncate font-mono">{stem}</span>
-                    {stats.conflict > 0 && <TriangleAlert className="size-3 text-amber-500" />}
-                    <span className={`tabular-nums ${stats.checked === stats.total ? 'text-emerald-600' : 'text-muted-foreground'}`}>
+                    <span className="min-w-0 flex-1 truncate pr-2 font-mono" title={stem}>{stem}</span>
+                    {stats.conflict > 0 && (
+                      <TriangleAlert className={`mr-1 size-3 shrink-0 ${active ? 'text-white' : 'text-amber-500'}`} />
+                    )}
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] ${
+                      active ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-500 dark:bg-neutral-800'
+                    }`}>
                       {stats.checked}/{stats.total}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </section>
+          )}
 
-          <section className="flex min-h-0 flex-1 flex-col border-b">
-            <div className="flex shrink-0 items-center gap-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span className="mr-auto">{t('annotationComparison.objectList', 'Object List')}</span>
-              {(['all', 'unchecked', 'conflict'] as ObjectFilter[]).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setFilter(value)}
-                  className={`rounded px-1.5 py-0.5 text-[9px] ${filter === value ? 'bg-primary/15 text-primary' : 'hover:bg-muted'}`}
-                >
-                  {t(`annotationComparison.filter.${value}`, value)}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
+          <ComparisonSectionHeader
+            title={t('annotationComparison.objectList', 'Object List')}
+            icon={Square}
+            expanded={expandedSections.objects}
+            onToggle={() => toggleSection('objects')}
+            badge={stemObjects.length}
+            actionNode={(
+              <div className="flex items-center gap-0.5">
+                {(['all', 'unchecked', 'conflict'] as ObjectFilter[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setFilter(value)}
+                    className={`rounded px-1.5 py-0.5 text-[9px] ${
+                      filter === value
+                        ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
+                        : 'text-neutral-500 hover:bg-white/80 dark:hover:bg-neutral-900'
+                    }`}
+                  >
+                    {t(`annotationComparison.filter.${value}`, value)}
+                  </button>
+                ))}
+              </div>
+            )}
+          />
+          {expandedSections.objects && (
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-white p-2 custom-scrollbar dark:bg-neutral-900/30">
               {visibleObjects.map((object) => {
                 const active = object.key === activeKey;
+                const classColor = taxonomyClasses.find((item) => item.name === object.output.label)?.color || '#3B82F6';
                 return (
                   <button
                     key={object.key}
                     type="button"
                     onClick={() => setActiveKey(object.key)}
-                    className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] ${active ? 'bg-primary/10' : 'hover:bg-muted'}`}
+                    className={`flex h-[40px] w-full items-center justify-between gap-2 rounded border px-2 text-left text-[11px] transition-all ${
+                      active
+                        ? 'border-blue-400 bg-blue-100 text-blue-950 shadow-sm dark:border-blue-500 dark:bg-blue-950/45 dark:text-blue-50'
+                        : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                    }`}
                   >
-                    {object.status === 'checked'
-                      ? <Check className="size-3 shrink-0 text-emerald-600" />
-                      : <CircleDot className="size-3 shrink-0 text-muted-foreground" />}
-                    <span className="min-w-0 flex-1 truncate">
-                      {sources.map((source) => formatValue(object.members[source.path]?.label)).join(' / ')}
-                    </span>
-                    {object.classConflict && <TriangleAlert className="size-3 shrink-0 text-amber-500" />}
-                    {object.matchType === 'single' && (
-                      <span className="shrink-0 rounded bg-muted px-1 text-[9px] text-muted-foreground">
-                        {t('annotationComparison.single', 'single')}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: classColor }} />
+                      <span className="truncate font-medium">
+                        {sources.map((source) => formatValue(object.members[source.path]?.label)).join(' / ')}
                       </span>
-                    )}
-                    {object.edited && <span className="shrink-0 text-[9px] text-primary">{t('annotationComparison.edited', 'edited')}</span>}
+                      {object.classConflict && <TriangleAlert className="size-3.5 shrink-0 text-orange-500" />}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {object.matchType === 'single' && (
+                        <span className={`rounded px-1 text-[9px] ${active ? 'bg-white/25 text-white' : 'bg-neutral-200 text-neutral-500 dark:bg-neutral-800'}`}>
+                          {t('annotationComparison.single', 'single')}
+                        </span>
+                      )}
+                      {object.edited && (
+                        <span className={`text-[9px] ${active ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>
+                          {t('annotationComparison.edited', 'edited')}
+                        </span>
+                      )}
+                      {object.status === 'checked'
+                        ? <Check className={`size-3.5 shrink-0 ${active ? 'text-white' : 'text-emerald-600'}`} />
+                        : <CircleDot className={`size-3.5 shrink-0 ${active ? 'text-white/80' : 'text-neutral-400'}`} />}
+                    </div>
                   </button>
                 );
               })}
               {visibleObjects.length === 0 && (
-                <div className="py-6 text-center text-[11px] text-muted-foreground">
+                <div className="py-4 text-center text-[10px] text-neutral-400">
                   {t('annotationComparison.noObjects', 'No objects in this view.')}
                 </div>
               )}
             </div>
-          </section>
-
+          )}
         </aside>
       </div>
 
-        <section className="flex h-[240px] shrink-0 flex-col border-t border-border">
-            <div className="flex shrink-0 items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span>{t('annotationComparison.objectEditor', 'Object Editor')}</span>
-              <div className="flex items-center gap-1 normal-case tracking-normal">
-                {lastSavedAt && (
-                  <span className="mr-1 flex items-center gap-1 text-[9px] font-medium text-emerald-600">
-                    <Check className="size-3" /> {lastSavedAt}
-                  </span>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-6 px-2 text-[10px]"
-                  onClick={() => void saveCurrentStem(false)}
-                  disabled={saving || !currentStem}
-                >
-                  {saving ? <Loader2 className="mr-1 size-3 animate-spin" /> : <Save className="mr-1 size-3" />}
-                  {t('annotationComparison.save', 'Save')}
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-6 px-2 text-[10px]"
-                  onClick={() => void saveCurrentStem(true)}
-                  disabled={saving || !currentStem}
-                >
-                  <ChevronRight className="mr-1 size-3" />
-                  {t('annotationComparison.saveContinue', 'Save & continue')}
-                </Button>
-                {activeObject && (
-                  <>
-                    <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-                    <span className="flex items-center gap-1">
+        <section className={`flex shrink-0 flex-col border-t border-neutral-200 dark:border-neutral-700 ${expandedSections.editor ? 'h-[240px]' : ''}`}>
+            <ComparisonSectionHeader
+              title={t('annotationComparison.objectEditor', 'Object Editor')}
+              icon={Edit3}
+              expanded={expandedSections.editor}
+              onToggle={() => toggleSection('editor')}
+              actionNode={(
+                <div className="flex items-center gap-1">
+                  {lastSavedAt && (
+                    <span className="mr-1 flex items-center gap-1 text-[9px] font-medium text-emerald-600">
+                      <Check className="size-3" /> {lastSavedAt}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void saveCurrentStem(false)}
+                    disabled={saving || !currentStem}
+                    className="rounded border border-neutral-200 px-2 py-0.5 text-[9px] hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                  >
+                    {saving ? t('annotationComparison.saving', 'Saving...') : t('annotationComparison.save', 'Save')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void saveCurrentStem(true)}
+                    disabled={saving || !currentStem}
+                    className="rounded border border-neutral-200 px-2 py-0.5 text-[9px] hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                  >
+                    {t('annotationComparison.saveContinue', 'Save & continue')}
+                  </button>
+                  {activeObject && (
+                    <>
+                      <span aria-hidden="true" className="mx-1 h-4 w-px bg-neutral-300 dark:bg-neutral-700" />
                       <button
                         type="button"
                         onClick={() => currentStem && updateObject(activeObject.key, applyDefaultToObject, currentStem)}
-                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
+                        className="rounded border border-neutral-200 px-2 py-0.5 text-[9px] hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
                       >
                         {t('annotationComparison.useDefault', 'Use default')}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: 'checked' }), currentStem)}
-                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
-                      >
-                        {t('annotationComparison.skip', 'Skip')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: object.status === 'checked' ? 'unchecked' : 'checked' }), currentStem)}
-                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
-                      >
-                        {activeObject.status === 'checked'
-                          ? t('annotationComparison.markUnchecked', 'Mark unchecked')
-                          : t('annotationComparison.markChecked', 'Mark checked')}
-                      </button>
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {activeObject ? (
-              <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+                    </>
+                  )}
+                </div>
+              )}
+            />
+            {expandedSections.editor && (activeObject ? (
+              <div className="min-h-0 flex-1 overflow-y-auto bg-white p-2 dark:bg-neutral-900/30 custom-scrollbar">
                 <div
                   className="grid items-center gap-1 text-[10px]"
-                  style={{ gridTemplateColumns: `88px repeat(${sources.length}, minmax(0, 1fr)) minmax(0, 1.15fr)` }}
+                  style={{ gridTemplateColumns: `minmax(96px, 1fr) 88px repeat(${sources.length}, minmax(0, 1fr)) minmax(0, 1.15fr)` }}
                 >
+                  <div className="text-muted-foreground">{t('annotationComparison.output', 'Output')}</div>
                   <div className="text-muted-foreground">{t('annotationComparison.field', 'Field')}</div>
                   {sources.map((source) => (
                     <div key={source.path} className="truncate text-muted-foreground" title={source.path}>{source.name}</div>
                   ))}
                   <div className="text-muted-foreground">{t('annotationComparison.output', 'Output')}</div>
 
+                  {/* apply-all row: one button per label source */}
+                  <div />
+                  <div>{t('annotationComparison.applyAll', 'Apply all')}</div>
+                  {sources.map((source) => (
+                    <button
+                      key={source.path}
+                      type="button"
+                      disabled={!activeObject.members[source.path]}
+                      onClick={() => currentStem && updateObject(activeObject.key, (object) => applyAllFromSource(object, source.path), currentStem)}
+                      className="h-6 min-w-0 truncate rounded border border-neutral-200 px-1.5 text-[9px] hover:bg-neutral-100 disabled:cursor-default disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                      title={source.path}
+                    >
+                      {source.name}
+                    </button>
+                  ))}
+                  <div />
+
                   {/* label */}
+                  <div className="truncate text-[10px] text-muted-foreground">{activeObject.output.label}</div>
                   <div>{t('annotationComparison.label', 'Class')}</div>
                   {renderSourceCells(activeObject, 'label', memberValues(activeObject, 'label'))}
                   <select
@@ -1210,6 +1327,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   </select>
 
                   {/* geometry */}
+                  <div className="truncate text-[10px] text-muted-foreground">{t('annotationComparison.points', 'points')}: {activeObject.output.points.length}</div>
                   <div>{t('annotationComparison.geometry', 'Geometry')}</div>
                   {sources.map((source) => {
                     const member = activeObject.members[source.path];
@@ -1231,6 +1349,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   </div>
 
                   {/* track id */}
+                  <div className="truncate text-[10px] text-muted-foreground">{formatValue(activeObject.output.track_id)}</div>
                   <div>{t('annotationComparison.trackId', 'Track ID')}</div>
                   {renderSourceCells(activeObject, 'track_id', memberValues(activeObject, 'track_id'))}
                   <Input
@@ -1240,6 +1359,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   />
 
                   {/* group id */}
+                  <div className="truncate text-[10px] text-muted-foreground">{formatValue(activeObject.output.group_id)}</div>
                   <div>{t('annotationComparison.groupId', 'Group ID')}</div>
                   {renderSourceCells(activeObject, 'group_id', memberValues(activeObject, 'group_id'))}
                   <Input
@@ -1251,6 +1371,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   {/* flags */}
                   {(['difficult', 'occluded'] as const).map((field) => (
                     <React.Fragment key={field}>
+                      <div className="truncate text-[10px] text-muted-foreground">{formatValue((activeObject.output as any)[field])}</div>
                       <div>{t(`annotationComparison.${field}`, field)}</div>
                       {renderSourceCells(activeObject, field, memberValues(activeObject, field), (value) => (value ? 'true' : 'false'))}
                       <label className="flex items-center gap-1 text-[11px]">
@@ -1269,6 +1390,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                     const outputValue = activeObject.output.attributes?.[key];
                     return (
                       <React.Fragment key={`attr-${key}`}>
+                        <div className="truncate text-[10px] text-muted-foreground" title={formatValue(outputValue)}>{formatValue(outputValue)}</div>
                         <div className="truncate" title={key}>{key}</div>
                         {renderSourceCells(activeObject, 'attributes', memberValues(activeObject, 'attributes', key), formatValue, key)}
                         {definition?.type === 'select' && definition.options?.length ? (
@@ -1293,10 +1415,10 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-1 items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
+              <div className="flex flex-1 items-center justify-center bg-white px-4 text-center text-[11px] text-neutral-400 dark:bg-neutral-900/30">
                 {t('annotationComparison.selectObject', 'Select an object to compare its fields.')}
               </div>
-            )}
+            ))}
           </section>
     </div>
   );
