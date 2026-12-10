@@ -94,7 +94,9 @@ export function FileExplorerDialog({
   }, [t]);
 
   const navigateTo = useCallback((path: string) => {
-    if (!path) return;
+    // The empty path is the Windows drive-list root; only undefined/null are
+    // invalid navigation targets.
+    if (path == null) return;
     setCurrentPath(path);
     fetchDirectory(path);
   }, [fetchDirectory]);
