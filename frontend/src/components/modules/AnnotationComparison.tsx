@@ -14,9 +14,7 @@ import {
   FolderOpen,
   Loader2,
   Save,
-  SkipForward,
   TriangleAlert,
-  X,
 } from 'lucide-react';
 
 import { useStore, type Annotation } from '../../store/useStore';
@@ -27,6 +25,7 @@ import { uniqueLabelFolderPaths } from '../../hooks/useLabelFolderIndex';
 import { toast } from '../../store/useToastStore';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { DialogTitle } from '../ui/dialog';
 import { OperationProgress } from '../ui/OperationProgress';
 import { showDialog } from '../../store/useDialogStore';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
@@ -677,6 +676,11 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
     return (
       <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
+        <header className="flex shrink-0 items-center border-b border-border px-4 py-2.5 pr-12">
+          <DialogTitle className="text-sm font-bold">
+            {t('menu.annotationComparison', 'Annotation Comparison')}
+          </DialogTitle>
+        </header>
         <div className="flex min-h-0 flex-1">
           <aside className="flex w-[200px] shrink-0 flex-col border-r border-border bg-muted/20">
             <div className="flex-1 overflow-y-auto p-3">
@@ -961,51 +965,25 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-        {sources.map((source) => (
-          <span key={source.path} className="rounded-full border bg-muted/40 px-2 py-0.5 text-[10px]" title={source.path}>
-            {source.name}
-          </span>
-        ))}
-        <span className="text-[10px] text-muted-foreground">
-          {t('annotationComparison.defaultSourceShort', 'Default')}:
-        </span>
-        <select
-          className="h-7 rounded border bg-background px-1.5 text-[10px]"
-          value={defaultSourceId}
-          onChange={(event) => setDefaultSourceId(event.target.value)}
-        >
-          {sources.map((source) => (
-            <option key={source.path} value={source.path}>{source.name}</option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={nextUncheckedStem}
-          className="flex items-center gap-1 rounded border px-2 py-1 text-[10px] text-muted-foreground hover:bg-muted"
-        >
-          <SkipForward className="size-3" />
-          {t('annotationComparison.nextUncheckedScene', 'Next unchecked scene')}
-        </button>
-        <span className="ml-auto truncate text-[10px] text-muted-foreground" title={runDir}>
-          {labelsDir}
-        </span>
-        {lastSavedAt && (
-          <span className="flex items-center gap-1 text-[10px] text-emerald-600">
-            <Check className="size-3" /> {lastSavedAt}
-          </span>
-        )}
-        <Button size="sm" variant="outline" onClick={() => void saveCurrentStem(false)} disabled={saving || !currentStem}>
-          {saving ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
-          {t('annotationComparison.save', 'Save')}
-        </Button>
-        <Button size="sm" onClick={() => void saveCurrentStem(true)} disabled={saving || !currentStem}>
-          <ChevronRight className="mr-1 size-3.5" />
-          {t('annotationComparison.saveContinue', 'Save & continue')}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          <X className="size-4" />
-        </Button>
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 pr-12">
+        <DialogTitle className="text-sm font-bold">
+          {t('menu.annotationComparison', 'Annotation Comparison')}
+        </DialogTitle>
+        <div className="ml-auto flex items-center gap-2">
+          {lastSavedAt && (
+            <span className="flex items-center gap-1 text-[10px] text-emerald-600">
+              <Check className="size-3" /> {lastSavedAt}
+            </span>
+          )}
+          <Button size="sm" variant="outline" onClick={() => void saveCurrentStem(false)} disabled={saving || !currentStem}>
+            {saving ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
+            {t('annotationComparison.save', 'Save')}
+          </Button>
+          <Button size="sm" onClick={() => void saveCurrentStem(true)} disabled={saving || !currentStem}>
+            <ChevronRight className="mr-1 size-3.5" />
+            {t('annotationComparison.saveContinue', 'Save & continue')}
+          </Button>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -1083,7 +1061,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <aside className="flex w-[420px] shrink-0 flex-col border-l">
+        <aside className="flex w-[320px] shrink-0 flex-col border-l">
           <section className="shrink-0 border-b">
             <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>{t('annotationComparison.sceneGroup', 'Scene Group')}</span>
@@ -1159,7 +1137,10 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
             </div>
           </section>
 
-          <section className="flex min-h-0 flex-[1.4] flex-col">
+        </aside>
+      </div>
+
+        <section className="flex h-[240px] shrink-0 flex-col border-t border-border">
             <div className="flex shrink-0 items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>{t('annotationComparison.objectEditor', 'Object Editor')}</span>
               {activeObject && (
@@ -1303,8 +1284,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </section>
-        </aside>
-      </div>
     </div>
   );
 }
