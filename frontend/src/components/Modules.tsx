@@ -5,6 +5,7 @@ import { LoadProject} from './modals/LoadProject';
 import { SyncAnnotation } from './modules/SyncAnnotation';
 import { PidAnswerAudit } from './modules/PidAnswerAudit';
 import { OtherAnnotation } from './modules/OtherAnnotation';
+import { AnnotationComparison } from './modules/AnnotationComparison';
 import { DataPreload } from './modules/DataPreload';
 import { ViewExtentCheck } from './modules/ViewExtentCheck';
 import { ProjectMetaDashboard } from './modules/ProjectMetaDashboard';
@@ -19,6 +20,7 @@ export {
   SyncAnnotation,
   PidAnswerAudit,
   OtherAnnotation,
+  AnnotationComparison,
   DataPreload,
   ViewExtentCheck,
   ProjectMetaDashboard,

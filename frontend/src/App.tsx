@@ -12,7 +12,8 @@ import {
   SceneGroupManager,
   DataExport,
   DataImport,
-  OtherAnnotation
+  OtherAnnotation,
+  AnnotationComparison
 } from './components/Modules';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Menu, Settings, Airplay, CloudLightning, Tag, Download, FolderDown, FolderCog, Folders, Database, FolderPlus, Upload, Sun, Moon, Tags, RefreshCw, Wrench, Loader2, Route, Layers, Save, Clock, ArrowRight, Target } from 'lucide-react';
+import { Menu, Settings, Airplay, CloudLightning, Tag, Download, FolderDown, FolderCog, Folders, Database, FolderPlus, Upload, Sun, Moon, Tags, RefreshCw, Wrench, Loader2, Route, Layers, Save, Clock, ArrowRight, Target, GitCompare } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
 import { Label } from './components/ui/label';
 import { Switch } from './components/ui/switch';
@@ -971,6 +972,14 @@ export default function App() {
                 <DropdownMenuItem onClick={() => setActiveModule('pid_audit')}>
                   <Target className="w-4 h-4 mr-2" /> {t('menu.pidAudit')}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => {
+                  void autoSave().then(
+                    () => setActiveModule('annotation_comparison'),
+                    () => setActiveModule('annotation_comparison'),
+                  );
+                }}>
+                  <GitCompare className="w-4 h-4 mr-2" /> {t('menu.annotationComparison')}
+                </DropdownMenuItem>
               </DropdownMenuGroup>
 
               <DropdownMenuSeparator />
@@ -1415,6 +1424,23 @@ export default function App() {
           </DialogHeader>
           <div className="flex-grow overflow-hidden relative">
             <OtherAnnotation onClose={() => setActiveModule('workspace')} />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={activeModule === 'annotation_comparison'}
+        onOpenChange={(open) => !open && setActiveModule('workspace')}
+      >
+        <DialogContent className="max-w-[96vw] sm:max-w-[96vw] w-[96vw] h-[92vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
+          <DialogHeader className="p-3 border-b shrink-0 flex-row items-center justify-between">
+            <DialogTitle>{t('menu.annotationComparison')}</DialogTitle>
+            <span className="text-[10px] text-muted-foreground">
+              {t('annotationComparison.windowHint', 'Source label folders are read-only; results are written to a new run folder.')}
+            </span>
+          </DialogHeader>
+          <div className="flex-grow overflow-hidden relative">
+            <AnnotationComparison onClose={() => setActiveModule('workspace')} />
           </div>
         </DialogContent>
       </Dialog>
