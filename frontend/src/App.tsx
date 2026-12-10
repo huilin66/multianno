@@ -1433,11 +1433,8 @@ export default function App() {
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
         <DialogContent className="max-w-[96vw] sm:max-w-[96vw] w-[96vw] h-[92vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
-          <DialogHeader className="p-3 pr-12 border-b shrink-0 flex-row items-center justify-between gap-4">
-            <DialogTitle className="shrink-0">{t('menu.annotationComparison')}</DialogTitle>
-            <span className="hidden min-w-0 truncate text-[10px] text-muted-foreground sm:block">
-              {t('annotationComparison.windowHint', 'Source label folders are read-only; results are written to a new run folder.')}
-            </span>
+          <DialogHeader className="p-3 border-b shrink-0">
+            <DialogTitle>{t('menu.annotationComparison')}</DialogTitle>
           </DialogHeader>
           <div className="flex-grow overflow-hidden relative">
             <AnnotationComparison onClose={() => setActiveModule('workspace')} />

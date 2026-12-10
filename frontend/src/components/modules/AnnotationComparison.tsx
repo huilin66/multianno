@@ -620,21 +620,18 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
       {
         id: 'sources' as const,
         label: t('annotationComparison.steps.sources', 'Label sources'),
-        hint: t('annotationComparison.steps.sourcesHint', 'Pick at least two MultiAnno native label folders. Sources stay read-only.'),
         done: selectedSources.length >= 2,
         required: true,
       },
       {
         id: 'matching' as const,
         label: t('annotationComparison.steps.matching', 'Matching'),
-        hint: t('annotationComparison.steps.matchingHint', 'Choose which source supplies default values and how strict geometric matching should be.'),
         done: selectedSources.length >= 2,
         required: false,
       },
       {
         id: 'output' as const,
         label: t('annotationComparison.steps.output', 'Output'),
-        hint: t('annotationComparison.steps.outputHint', 'Results are written to a fresh run folder; source labels are never modified.'),
         done: Boolean(outputRoot.trim()),
         required: true,
       },
@@ -647,11 +644,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
       : isScanning
         ? t('annotationComparison.scanningTitle', 'Scanning and linking objects')
         : steps[stepIndex].label;
-    const hint = isSummary
-      ? t('annotationComparison.summaryHint', 'Check the linkage counts, then enter the comparison workspace.')
-      : isScanning
-        ? t('annotationComparison.scanningHint', 'Reading every selected source scene by scene. You can cancel at any time.')
-        : steps[stepIndex].hint;
 
     return (
       <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
@@ -700,7 +692,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
               <div className="max-w-2xl space-y-5">
                 <div>
                   <h3 className="text-sm font-bold">{title}</h3>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
                 </div>
 
                 {isScanning && (
@@ -790,9 +781,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                         </label>
                       );
                     })}
-                    <p className="text-[10px] text-muted-foreground">
-                      {t('annotationComparison.sourcesNote', 'Order matters: A and B match the keyboard shortcuts in the comparison workspace.')}
-                    </p>
                   </div>
                 )}
 
@@ -812,9 +800,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                             <option key={path} value={path}>{basename(path)}</option>
                           ))}
                         </select>
-                        <p className="text-[10px] text-muted-foreground">
-                          {t('annotationComparison.defaultSourceHint', 'New objects start with this source; Use default restores it later.')}
-                        </p>
                       </div>
                       <div className="space-y-1.5">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -829,13 +814,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                           onChange={(event) => setIouThreshold(Math.min(0.95, Math.max(0.1, Number(event.target.value) || 0.5)))}
                           className="h-8 text-xs"
                         />
-                        <p className="text-[10px] text-muted-foreground">
-                          {t('annotationComparison.iouHint', 'Higher is stricter: 0.5 links boxes that overlap about half.')}
-                        </p>
                       </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-muted/20 p-3 text-[11px] text-muted-foreground">
-                      {t('annotationComparison.matchNote', 'Geometry decides the link. Different classes are still linked and flagged as a class conflict.')}
                     </div>
                   </div>
                 )}
@@ -872,9 +851,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
   meta.json
   review_state.json`}</pre>
                     </div>
-                    <p className="text-[10px] text-muted-foreground">
-                      {t('annotationComparison.outputHint', 'Each scan creates a run_YYYYMMDD_HHMMSS folder with labels/, meta.json and review_state.json.')}
-                    </p>
                   </div>
                 )}
               </div>
@@ -1251,11 +1227,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
             {activeObject ? (
               <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                {activeObject.matchType === 'single' && (
-                  <div className="mb-1.5 rounded border border-amber-300/60 bg-amber-50/60 px-2 py-1 text-[10px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                    {t('annotationComparison.singleHint', 'This object exists in only one source. It will be written as-is unless you edit it.')}
-                  </div>
-                )}
                 <div
                   className="grid items-center gap-1 text-[10px]"
                   style={{ gridTemplateColumns: `88px repeat(${sources.length}, minmax(0, 1fr)) minmax(0, 1.15fr)` }}
