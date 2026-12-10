@@ -18,7 +18,6 @@ import {
   SkipForward,
   TriangleAlert,
   X,
-  ZoomIn,
 } from 'lucide-react';
 
 import { useStore, type Annotation } from '../../store/useStore';
@@ -779,36 +778,44 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                 )}
 
                 {phase === 'setup' && setupStep === 'matching' && (
-                  <div className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          {t('annotationComparison.defaultSource', 'Default source')}
-                        </div>
-                        <select
-                          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
-                          value={defaultSourceId}
-                          onChange={(event) => setDefaultSourceId(event.target.value)}
-                        >
-                          {selectedSources.map((path) => (
-                            <option key={path} value={path}>{basename(path)}</option>
-                          ))}
-                        </select>
+                  <div className="space-y-5">
+                    <div className="space-y-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        {t('annotationComparison.defaultSource', 'Default source')}
                       </div>
-                      <div className="space-y-1.5">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          {t('annotationComparison.iou', 'Match IoU threshold')}
-                        </div>
-                        <Input
-                          type="number"
-                          min={0.1}
-                          max={0.95}
-                          step={0.05}
-                          value={iouThreshold}
-                          onChange={(event) => setIouThreshold(Math.min(0.95, Math.max(0.1, Number(event.target.value) || 0.5)))}
-                          className="h-8 text-xs"
-                        />
+                      <div className="flex flex-wrap gap-2">
+                        {selectedSources.map((path) => {
+                          const active = path === defaultSourceId;
+                          return (
+                            <button
+                              key={path}
+                              type="button"
+                              onClick={() => setDefaultSourceId(path)}
+                              className={`h-8 rounded-md border px-3 text-xs font-semibold transition-colors ${
+                                active
+                                  ? 'border-primary bg-primary text-primary-foreground'
+                                  : 'border-border text-muted-foreground hover:bg-muted'
+                              }`}
+                            >
+                              {basename(path)}
+                            </button>
+                          );
+                        })}
                       </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        {t('annotationComparison.iou', 'Match IoU threshold')}
+                      </div>
+                      <Input
+                        type="number"
+                        min={0.1}
+                        max={0.95}
+                        step={0.05}
+                        value={iouThreshold}
+                        onChange={(event) => setIouThreshold(Math.min(0.95, Math.max(0.1, Number(event.target.value) || 0.5)))}
+                        className="h-8 w-[220px] text-xs"
+                      />
                     </div>
                   </div>
                 )}
@@ -868,11 +875,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                 <Button size="sm" variant="outline" onClick={isScanning ? () => abortRef.current?.abort() : onClose}>
                   {t('common.cancel')}
                 </Button>
-                {!isScanning && !isSummary && stepIndex > 0 && (
-                  <Button size="sm" variant="ghost" onClick={() => goToStep(stepIndex - 1)}>
-                    {t('annotationComparison.back', 'Back')}
-                  </Button>
-                )}
                 {!isScanning && !isSummary && stepIndex < stepIds.length - 1 && (
                   <Button
                     size="sm"
@@ -888,8 +890,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                     onClick={() => void handleScan()}
                     disabled={selectedSources.length < 2 || stems.length === 0}
                   >
-                    <ZoomIn className="mr-1.5 size-3.5" />
-                    {t('annotationComparison.scan', 'Scan & compare')}
+                    {t('common.confirm')}
                   </Button>
                 )}
                 {isSummary && (
