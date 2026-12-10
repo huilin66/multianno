@@ -1285,10 +1285,10 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
               )}
             />
             {expandedSections.editor && (activeObject ? (
-              <div className="min-h-0 flex-1 overflow-y-auto bg-white p-2 dark:bg-neutral-900/30 custom-scrollbar">
+              <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3 dark:bg-neutral-900/30 custom-scrollbar">
                 <div
                   className="grid items-center gap-1 text-[10px]"
-                  style={{ gridTemplateColumns: `minmax(96px, 1fr) 88px repeat(${sources.length}, minmax(0, 1fr)) minmax(0, 1.15fr)` }}
+                  style={{ gridTemplateColumns: `120px 104px repeat(${sources.length}, minmax(150px, 1fr)) minmax(180px, 260px)` }}
                 >
                   <div className="text-muted-foreground">{t('annotationComparison.output', 'Output')}</div>
                   <div className="text-muted-foreground">{t('annotationComparison.field', 'Field')}</div>
@@ -1306,7 +1306,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                       type="button"
                       disabled={!activeObject.members[source.path]}
                       onClick={() => currentStem && updateObject(activeObject.key, (object) => applyAllFromSource(object, source.path), currentStem)}
-                      className="h-6 min-w-0 truncate rounded border border-neutral-200 px-1.5 text-[9px] hover:bg-neutral-100 disabled:cursor-default disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                      className="h-6 w-full max-w-[200px] justify-self-start truncate rounded border border-neutral-200 bg-white px-2 text-center text-[9px] font-medium hover:border-blue-300 hover:bg-blue-50 disabled:cursor-default disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-blue-800 dark:hover:bg-blue-950/30"
                       title={source.path}
                     >
                       {source.name}
@@ -1315,11 +1315,11 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   <div />
 
                   {/* label */}
-                  <div className="truncate text-[10px] text-muted-foreground">{activeObject.output.label}</div>
+                  <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{activeObject.output.label}</div>
                   <div>{t('annotationComparison.label', 'Class')}</div>
                   {renderSourceCells(activeObject, 'label', memberValues(activeObject, 'label'))}
                   <select
-                    className="h-6 min-w-0 rounded border bg-background px-1 text-[11px]"
+                    className="h-6 w-full min-w-0 max-w-[260px] rounded border bg-background px-1 text-[11px]"
                     value={activeObject.output.label}
                     onChange={(event) => currentStem && updateObject(activeObject.key, (object) => setManualField(object, 'label', event.target.value), currentStem)}
                   >
@@ -1327,7 +1327,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   </select>
 
                   {/* geometry */}
-                  <div className="truncate text-[10px] text-muted-foreground">{t('annotationComparison.points', 'points')}: {activeObject.output.points.length}</div>
+                  <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{t('annotationComparison.points', 'points')}: {activeObject.output.points.length}</div>
                   <div>{t('annotationComparison.geometry', 'Geometry')}</div>
                   {sources.map((source) => {
                     const member = activeObject.members[source.path];
@@ -1344,26 +1344,26 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                       </React.Fragment>
                     );
                   })}
-                  <div className="truncate text-[10px] text-muted-foreground">
+                  <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">
                     {t('annotationComparison.points', 'points')}: {activeObject.output.points.length}
                   </div>
 
                   {/* track id */}
-                  <div className="truncate text-[10px] text-muted-foreground">{formatValue(activeObject.output.track_id)}</div>
+                  <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue(activeObject.output.track_id)}</div>
                   <div>{t('annotationComparison.trackId', 'Track ID')}</div>
                   {renderSourceCells(activeObject, 'track_id', memberValues(activeObject, 'track_id'))}
                   <Input
-                    className="h-6 text-[11px]"
+                    className="h-6 max-w-[260px] text-[11px]"
                     value={formatValue(activeObject.output.track_id) === '—' ? '' : String(activeObject.output.track_id)}
                     onChange={(event) => currentStem && updateObject(activeObject.key, (object) => setManualField(object, 'track_id', event.target.value), currentStem)}
                   />
 
                   {/* group id */}
-                  <div className="truncate text-[10px] text-muted-foreground">{formatValue(activeObject.output.group_id)}</div>
+                  <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue(activeObject.output.group_id)}</div>
                   <div>{t('annotationComparison.groupId', 'Group ID')}</div>
                   {renderSourceCells(activeObject, 'group_id', memberValues(activeObject, 'group_id'))}
                   <Input
-                    className="h-6 text-[11px]"
+                    className="h-6 max-w-[260px] text-[11px]"
                     value={formatValue(activeObject.output.group_id) === '—' ? '' : String(activeObject.output.group_id)}
                     onChange={(event) => currentStem && updateObject(activeObject.key, (object) => setManualField(object, 'group_id', event.target.value), currentStem)}
                   />
@@ -1371,7 +1371,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                   {/* flags */}
                   {(['difficult', 'occluded'] as const).map((field) => (
                     <React.Fragment key={field}>
-                      <div className="truncate text-[10px] text-muted-foreground">{formatValue((activeObject.output as any)[field])}</div>
+                      <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300">{formatValue((activeObject.output as any)[field])}</div>
                       <div>{t(`annotationComparison.${field}`, field)}</div>
                       {renderSourceCells(activeObject, field, memberValues(activeObject, field), (value) => (value ? 'true' : 'false'))}
                       <label className="flex items-center gap-1 text-[11px]">
@@ -1390,12 +1390,12 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                     const outputValue = activeObject.output.attributes?.[key];
                     return (
                       <React.Fragment key={`attr-${key}`}>
-                        <div className="truncate text-[10px] text-muted-foreground" title={formatValue(outputValue)}>{formatValue(outputValue)}</div>
+                        <div className="flex h-6 items-center truncate rounded bg-neutral-50 px-2 text-[10px] text-neutral-600 dark:bg-neutral-900/40 dark:text-neutral-300" title={formatValue(outputValue)}>{formatValue(outputValue)}</div>
                         <div className="truncate" title={key}>{key}</div>
                         {renderSourceCells(activeObject, 'attributes', memberValues(activeObject, 'attributes', key), formatValue, key)}
                         {definition?.type === 'select' && definition.options?.length ? (
                           <select
-                            className="h-6 min-w-0 rounded border bg-background px-1 text-[11px]"
+                            className="h-6 w-full min-w-0 max-w-[260px] rounded border bg-background px-1 text-[11px]"
                             value={outputValue === undefined ? '' : String(outputValue)}
                             onChange={(event) => currentStem && updateObject(activeObject.key, (object) => setManualField(object, 'attributes', event.target.value, key), currentStem)}
                           >
@@ -1404,7 +1404,7 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
                           </select>
                         ) : (
                           <Input
-                            className="h-6 text-[11px]"
+                            className="h-6 max-w-[260px] text-[11px]"
                             value={outputValue === undefined ? '' : String(outputValue)}
                             onChange={(event) => currentStem && updateObject(activeObject.key, (object) => setManualField(object, 'attributes', event.target.value, key), currentStem)}
                           />
