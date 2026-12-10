@@ -58,6 +58,8 @@
     "back": "上一步",
     "continue": "下一步",
     "scanning": "正在扫描并关联对象...",
+    "operationName": "标注对比扫描",
+    "emptyScanTitle": "未找到对象",
     "summaryTitle": "扫描汇总",
     "summaryScenes": "场景",
     "summaryObjects": "对象",

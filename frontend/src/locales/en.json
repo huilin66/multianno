@@ -58,6 +58,8 @@
     "back": "Back",
     "continue": "Continue",
     "scanning": "Scanning and linking objects...",
+    "operationName": "Annotation comparison scan",
+    "emptyScanTitle": "No objects found",
     "summaryTitle": "Scan summary",
     "summaryScenes": "Scenes",
     "summaryObjects": "Objects",

@@ -13,7 +13,6 @@ import {
   CircleDot,
   FolderOpen,
   Loader2,
-  Play,
   Save,
   SkipForward,
   TriangleAlert,
@@ -28,8 +27,8 @@ import { uniqueLabelFolderPaths } from '../../hooks/useLabelFolderIndex';
 import { toast } from '../../store/useToastStore';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { OperationProgress } from '../ui/OperationProgress';
+import { showDialog } from '../../store/useDialogStore';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { CanvasView } from './annotation/CanvasView';
 import {
@@ -45,7 +44,7 @@ import {
   type ScanResult,
 } from '../../lib/annotationComparison';
 
-type Phase = 'setup' | 'scanning' | 'summary' | 'review';
+type Phase = 'setup' | 'scanning' | 'review';
 type ObjectFilter = 'all' | 'unchecked' | 'conflict';
 
 const basename = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
@@ -361,6 +360,8 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
     abortRef.current = controller;
     setScanProgress({ done: 0, total: stems.length });
     setPhase('scanning');
+    const startedAt = new Date();
+    const startedAtMs = performance.now();
 
     try {
       const result = await scanComparison(
@@ -389,7 +390,42 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
       setActiveKey(null);
       setDirtyStems(new Set());
       setLastSavedAt('');
-      setPhase('summary');
+      setPhase('setup');
+      const runLabelsDir = joinPath(joinPath(outputRoot.trim(), nextRunId), 'labels');
+      const hasObjects = result.summary.objects > 0;
+      const proceed = await showDialog({
+        type: hasObjects ? 'success' : 'warning',
+        title: hasObjects
+          ? t('annotationComparison.summaryTitle', 'Scan summary')
+          : t('annotationComparison.emptyScanTitle', 'No objects found'),
+        result: {
+          operation: t('annotationComparison.operationName', 'Annotation comparison scan'),
+          startTime: startedAt.toISOString(),
+          endTime: new Date().toISOString(),
+          durationMs: performance.now() - startedAtMs,
+          details: [
+            { label: t('annotationComparison.summaryScenes', 'Scenes'), value: `${result.summary.stemsWithObjects} / ${result.summary.stems}` },
+            { label: t('annotationComparison.summaryObjects', 'Objects'), value: String(result.summary.objects) },
+            { label: t('annotationComparison.summaryMatched', 'Matched pairs'), value: String(result.summary.matched) },
+            { label: t('annotationComparison.summarySingles', 'Unmatched'), value: String(result.summary.singles) },
+            { label: t('annotationComparison.summaryConflicts', 'Class conflicts'), value: String(result.summary.classConflicts) },
+            { label: t('annotationComparison.summarySources', 'Sources'), value: String(sources.length) },
+            { label: t('annotationComparison.runFolder', 'Run folder'), value: runLabelsDir },
+          ],
+          note: hasObjects
+            ? undefined
+            : t('annotationComparison.emptyScan', 'No objects were found in the selected sources. Check that the folders contain <stem>.json files.'),
+        },
+        confirmText: hasObjects
+          ? t('annotationComparison.startReview', 'Start review')
+          : t('common.confirm'),
+        cancelText: t('annotationComparison.backToSetup', 'Back to setup'),
+        hideCancel: !hasObjects,
+      });
+      if (hasObjects && proceed) {
+        setPhase('review');
+        window.setTimeout(fitView, 80);
+      }
       void saveProjectMeta({
         file_path: joinPath(nextRunDir, 'meta.json'),
         content: {
@@ -611,8 +647,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
     ));
   };
 
-  const summary = scanResult?.summary;
-
   // ---------------------------------------------------------------- render
   if (phase !== 'review') {
     const stepIds = ['sources', 'matching', 'output'] as const;
@@ -638,7 +672,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
       },
     ];
     const goToStep = (index: number) => setSetupStep(stepIds[Math.min(stepIds.length - 1, Math.max(0, index))]);
-    const isSummary = phase === 'summary';
     const isScanning = phase === 'scanning';
     const title = steps[stepIndex].label;
 
@@ -648,14 +681,14 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           <aside className="flex w-[200px] shrink-0 flex-col border-r border-border bg-muted/20">
             <div className="flex-1 overflow-y-auto p-3">
               {steps.map((step, index) => {
-                const status = isScanning || isSummary
+                const status = isScanning
                   ? (step.done ? 'done' : 'pending')
                   : step.id === setupStep ? 'current' : step.done ? 'done' : 'pending';
                 return (
                   <button
                     key={step.id}
                     type="button"
-                    disabled={isScanning || isSummary}
+                    disabled={isScanning}
                     onClick={() => { if (phase === 'setup') goToStep(index); }}
                     className={`mb-0.5 flex w-full items-stretch overflow-hidden rounded-lg text-left transition-all ${
                       status === 'current' ? 'bg-primary/5' : 'hover:bg-muted'
@@ -861,60 +894,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
             setOutputExplorerOpen(false);
           }}
         />
-
-        <Dialog
-          open={isSummary && Boolean(summary)}
-          onOpenChange={(open) => { if (!open) setPhase('setup'); }}
-        >
-          <DialogContent className="max-w-lg sm:max-w-lg gap-0 p-0 border-border overflow-hidden">
-            <DialogHeader className="border-b border-border px-4 py-3">
-              <DialogTitle className="text-sm font-bold">
-                {t('annotationComparison.summaryTitle', 'Scan summary')}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 p-4">
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  [t('annotationComparison.summaryScenes', 'Scenes'), `${summary?.stemsWithObjects} / ${summary?.stems}`],
-                  [t('annotationComparison.summaryObjects', 'Objects'), summary?.objects],
-                  [t('annotationComparison.summaryMatched', 'Matched pairs'), summary?.matched],
-                  [t('annotationComparison.summarySingles', 'Unmatched'), summary?.singles],
-                  [t('annotationComparison.summaryConflicts', 'Class conflicts'), summary?.classConflicts],
-                  [t('annotationComparison.summarySources', 'Sources'), sources.length],
-                ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-                    <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-lg border border-border bg-muted/20 p-3">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('annotationComparison.runFolder', 'Run folder')}
-                </div>
-                <div className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{labelsDir}</div>
-              </div>
-              {summary?.objects === 0 && (
-                <div className="rounded-lg border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                  {t('annotationComparison.emptyScan', 'No objects were found in the selected sources. Check that the folders contain <stem>.json files.')}
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
-              <Button size="sm" variant="outline" onClick={() => setPhase('setup')}>
-                {t('annotationComparison.backToSetup', 'Back to setup')}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => { setPhase('review'); window.setTimeout(fitView, 80); }}
-                disabled={!summary || summary.objects === 0}
-              >
-                <Play className="mr-1.5 size-3.5" />
-                {t('annotationComparison.startReview', 'Start review')}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     );
   }
