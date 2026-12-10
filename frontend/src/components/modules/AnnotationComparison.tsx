@@ -969,21 +969,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
         <DialogTitle className="text-sm font-bold">
           {t('menu.annotationComparison', 'Annotation Comparison')}
         </DialogTitle>
-        <div className="ml-auto flex items-center gap-2">
-          {lastSavedAt && (
-            <span className="flex items-center gap-1 text-[10px] text-emerald-600">
-              <Check className="size-3" /> {lastSavedAt}
-            </span>
-          )}
-          <Button size="sm" variant="outline" onClick={() => void saveCurrentStem(false)} disabled={saving || !currentStem}>
-            {saving ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
-            {t('annotationComparison.save', 'Save')}
-          </Button>
-          <Button size="sm" onClick={() => void saveCurrentStem(true)} disabled={saving || !currentStem}>
-            <ChevronRight className="mr-1 size-3.5" />
-            {t('annotationComparison.saveContinue', 'Save & continue')}
-          </Button>
-        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -1143,33 +1128,62 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
         <section className="flex h-[240px] shrink-0 flex-col border-t border-border">
             <div className="flex shrink-0 items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>{t('annotationComparison.objectEditor', 'Object Editor')}</span>
-              {activeObject && (
-                <span className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => currentStem && updateObject(activeObject.key, applyDefaultToObject, currentStem)}
-                    className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
-                  >
-                    {t('annotationComparison.useDefault', 'Use default')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: 'checked' }), currentStem)}
-                    className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
-                  >
-                    {t('annotationComparison.skip', 'Skip')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: object.status === 'checked' ? 'unchecked' : 'checked' }), currentStem)}
-                    className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
-                  >
-                    {activeObject.status === 'checked'
-                      ? t('annotationComparison.markUnchecked', 'Mark unchecked')
-                      : t('annotationComparison.markChecked', 'Mark checked')}
-                  </button>
-                </span>
-              )}
+              <div className="flex items-center gap-1 normal-case tracking-normal">
+                {lastSavedAt && (
+                  <span className="mr-1 flex items-center gap-1 text-[9px] font-medium text-emerald-600">
+                    <Check className="size-3" /> {lastSavedAt}
+                  </span>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 px-2 text-[10px]"
+                  onClick={() => void saveCurrentStem(false)}
+                  disabled={saving || !currentStem}
+                >
+                  {saving ? <Loader2 className="mr-1 size-3 animate-spin" /> : <Save className="mr-1 size-3" />}
+                  {t('annotationComparison.save', 'Save')}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-6 px-2 text-[10px]"
+                  onClick={() => void saveCurrentStem(true)}
+                  disabled={saving || !currentStem}
+                >
+                  <ChevronRight className="mr-1 size-3" />
+                  {t('annotationComparison.saveContinue', 'Save & continue')}
+                </Button>
+                {activeObject && (
+                  <>
+                    <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => currentStem && updateObject(activeObject.key, applyDefaultToObject, currentStem)}
+                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
+                      >
+                        {t('annotationComparison.useDefault', 'Use default')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: 'checked' }), currentStem)}
+                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
+                      >
+                        {t('annotationComparison.skip', 'Skip')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => currentStem && updateObject(activeObject.key, (object) => ({ ...object, status: object.status === 'checked' ? 'unchecked' : 'checked' }), currentStem)}
+                        className="rounded border px-1.5 py-0.5 text-[9px] hover:bg-muted"
+                      >
+                        {activeObject.status === 'checked'
+                          ? t('annotationComparison.markUnchecked', 'Mark unchecked')
+                          : t('annotationComparison.markChecked', 'Mark checked')}
+                      </button>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
 
             {activeObject ? (
