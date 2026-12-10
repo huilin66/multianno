@@ -28,6 +28,7 @@ import { uniqueLabelFolderPaths } from '../../hooks/useLabelFolderIndex';
 import { toast } from '../../store/useToastStore';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { OperationProgress } from '../ui/OperationProgress';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { CanvasView } from './annotation/CanvasView';
@@ -861,56 +862,59 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           }}
         />
 
-        {isSummary && summary && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
-            <div className="w-full max-w-lg overflow-hidden rounded-xl border border-border bg-background shadow-2xl">
-              <div className="border-b border-border px-4 py-3">
-                <h3 className="text-sm font-bold">{t('annotationComparison.summaryTitle', 'Scan summary')}</h3>
-              </div>
-              <div className="space-y-4 p-4">
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    [t('annotationComparison.summaryScenes', 'Scenes'), `${summary.stemsWithObjects} / ${summary.stems}`],
-                    [t('annotationComparison.summaryObjects', 'Objects'), summary.objects],
-                    [t('annotationComparison.summaryMatched', 'Matched pairs'), summary.matched],
-                    [t('annotationComparison.summarySingles', 'Unmatched'), summary.singles],
-                    [t('annotationComparison.summaryConflicts', 'Class conflicts'), summary.classConflicts],
-                    [t('annotationComparison.summarySources', 'Sources'), sources.length],
-                  ].map(([label, value]) => (
-                    <div key={String(label)} className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-                      <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="rounded-lg border border-border bg-muted/20 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {t('annotationComparison.runFolder', 'Run folder')}
+        <Dialog
+          open={isSummary && Boolean(summary)}
+          onOpenChange={(open) => { if (!open) setPhase('setup'); }}
+        >
+          <DialogContent className="max-w-lg sm:max-w-lg gap-0 p-0 border-border overflow-hidden">
+            <DialogHeader className="border-b border-border px-4 py-3">
+              <DialogTitle className="text-sm font-bold">
+                {t('annotationComparison.summaryTitle', 'Scan summary')}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 p-4">
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  [t('annotationComparison.summaryScenes', 'Scenes'), `${summary?.stemsWithObjects} / ${summary?.stems}`],
+                  [t('annotationComparison.summaryObjects', 'Objects'), summary?.objects],
+                  [t('annotationComparison.summaryMatched', 'Matched pairs'), summary?.matched],
+                  [t('annotationComparison.summarySingles', 'Unmatched'), summary?.singles],
+                  [t('annotationComparison.summaryConflicts', 'Class conflicts'), summary?.classConflicts],
+                  [t('annotationComparison.summarySources', 'Sources'), sources.length],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+                    <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
                   </div>
-                  <div className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{labelsDir}</div>
+                ))}
+              </div>
+              <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('annotationComparison.runFolder', 'Run folder')}
                 </div>
-                {summary.objects === 0 && (
-                  <div className="rounded-lg border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                    {t('annotationComparison.emptyScan', 'No objects were found in the selected sources. Check that the folders contain <stem>.json files.')}
-                  </div>
-                )}
+                <div className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{labelsDir}</div>
               </div>
-              <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
-                <Button size="sm" variant="outline" onClick={() => setPhase('setup')}>
-                  {t('annotationComparison.backToSetup', 'Back to setup')}
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => { setPhase('review'); window.setTimeout(fitView, 80); }}
-                  disabled={summary.objects === 0}
-                >
-                  <Play className="mr-1.5 size-3.5" />
-                  {t('annotationComparison.startReview', 'Start review')}
-                </Button>
-              </div>
+              {summary?.objects === 0 && (
+                <div className="rounded-lg border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                  {t('annotationComparison.emptyScan', 'No objects were found in the selected sources. Check that the folders contain <stem>.json files.')}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+            <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
+              <Button size="sm" variant="outline" onClick={() => setPhase('setup')}>
+                {t('annotationComparison.backToSetup', 'Back to setup')}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => { setPhase('review'); window.setTimeout(fitView, 80); }}
+                disabled={!summary || summary.objects === 0}
+              >
+                <Play className="mr-1.5 size-3.5" />
+                {t('annotationComparison.startReview', 'Start review')}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
