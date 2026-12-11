@@ -1520,12 +1520,12 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                           <SelectItem value="workspace" className="text-xs" title={mainWorkspaceSourcePath || undefined}>
                             {mainWorkspaceSourcePath ? truncateSourcePath(mainWorkspaceSourcePath) : t('dataPreload.workspace.mainWorkspaceSource')}
                           </SelectItem>
-                          <SelectItem value="none" className="text-xs">{t('dataPreload.views.noLabelSource')}</SelectItem>
                           {labelFolders
                             .filter(path => normalizeComparablePath(path) !== normalizeComparablePath(mainWorkspaceSourcePath))
                             .map(path => (
                               <SelectItem key={path} value={path} className="text-xs" title={path}>{path}</SelectItem>
                             ))}
+                          <SelectItem value="none" className="text-xs">{t('dataPreload.views.noLabelSource')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
