@@ -7,6 +7,7 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { FolderSearch, AlertCircle, History } from 'lucide-react';
 import { loadProjectMetaFromServer, analyzeWorkspaceFolders } from '../../api/client';
+import { normalizeProjectMeta } from '../../config/contract';
 import { FileExplorerDialog } from './FileExplorerDialog';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import {
@@ -82,7 +83,7 @@ export function LoadProject({ onClose }: { onClose: () => void }) {
     setLoadStage('metadata');
 
     try {
-      const meta = await loadProjectMetaFromServer(filePath);
+      const meta = normalizeProjectMeta(await loadProjectMetaFromServer(filePath));
       setLoadStage('analyzing');
       resetProject();
       useStore.getState().setProjectMetaPath(filePath);

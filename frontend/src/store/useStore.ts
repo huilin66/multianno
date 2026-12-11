@@ -1,7 +1,7 @@
 // src/store/useStore.ts
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { ProjectMetaContract } from '../config/contract';
+import { normalizeProjectMeta, ProjectMetaContract } from '../config/contract';
 import { AI_ENV_DEFAULTS, VLM_ENV_DEFAULTS } from '../config/env';
 import { ensureUniqueAnnotationIds } from '../lib/annotationIds';
 
@@ -507,7 +507,8 @@ export const useStore = create<AppState>()(
       setProjectName: (name) => set({ projectName: name }),
       setProjectMetaPath: (path) => set({ projectMetaPath: path }),
       setProjectMetadata: (data) => set({ projectMetadata: data }),
-      loadProjectMeta: (meta) => {
+      loadProjectMeta: (rawMeta) => {
+        const meta = normalizeProjectMeta(rawMeta as any);
         const loadedStems = meta.sceneGroups
           ? Object.keys(meta.sceneGroups).sort(naturalStringCompare)
           : [];
@@ -521,7 +522,7 @@ export const useStore = create<AppState>()(
           ...savedClassOrder.filter((id: string) => loadedClassIds.includes(id)),
           ...loadedClassIds.filter((id: string) => !savedClassOrder.includes(id)),
         ];
-        const loadedViews = meta.views.map(v => normalizeViewCrop({
+        const loadedViews = (meta.views || []).map(v => normalizeViewCrop({
           id: v.id,
           labelSource: v.labelSource,
           folderId: String(v["folder id"]),
@@ -558,7 +559,7 @@ export const useStore = create<AppState>()(
           taxonomyAttributes: meta.taxonomyAttributes || [],
           attributeOrder: (meta.taxonomyAttributes || []).map((a: any) => a.id),
           
-          folders: meta.folders.map(f => ({
+          folders: (meta.folders || []).map(f => ({
             id: String(f.Id),
             path: f.path,
             suffix: f.suffix || '',

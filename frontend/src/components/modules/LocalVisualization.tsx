@@ -13,6 +13,7 @@ import { requestVisPreview, requestVisExportStream, getFileContent, analyzeWorks
 import type { ProgressEvent } from '../../lib/progress';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { SUPPORTED_TASKS, FORMAT_DETAILS, TaskType } from '../../config/supportedFormats';
+import { normalizeProjectMeta } from '../../config/contract';
 import { OperationProgress } from '../ui/OperationProgress';
 
 interface ViewMeta {
@@ -248,10 +249,10 @@ export function LocalVisualization() {
         throw new Error("Backend response missing content field");
       }
 
-      const data = JSON.parse(responseData.content);
+      const data = normalizeProjectMeta(JSON.parse(responseData.content));
 
       if (!data.views || !data.folders) {
-        throw new Error("Project file missing views or folders");
+        throw new Error("Project file missing views or image folders");
       }
 
       const mappedViews: ViewMeta[] = data.views.map((view: any) => {

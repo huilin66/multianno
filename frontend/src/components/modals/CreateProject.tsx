@@ -30,9 +30,17 @@ export function CreateProject({ onClose }: { onClose: () => void }) {
       await saveProjectMeta({
         file_path: metaPath,
         content: {
-          schemaVersion: 2,
+          schemaVersion: 3,
           projectName: name,
-          folders: [], views: [], taxonomyClasses: [], classOrder: [], taxonomyAttributes: []
+          workspacePath: '',
+          folders: [],
+          labelFolders: [],
+          images: [],
+          labels: [],
+          views: [],
+          taxonomyClasses: [],
+          classOrder: [],
+          taxonomyAttributes: [],
         }
       });
       setActiveModule('preload');

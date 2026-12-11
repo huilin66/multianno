@@ -38,12 +38,113 @@ export interface SceneAnnotationJSON {
 }
 
 type ColormapNames = (typeof COLOR_MAPS)[number]['name'];
+
+export interface ProjectImageEntry {
+  id: number;
+  path: string;
+  suffix?: string;
+  extension?: string;
+  rawProfile?: Record<string, any>;
+  filesInSceneGroups?: number;
+  filesSkipped?: number;
+  filesTotal?: number;
+  imageMeta?: {
+    width: number | string;
+    height: number | string;
+    bands: number | string;
+    dataType?: string;
+  };
+}
+
+export interface ProjectLabelEntry {
+  id: string;
+  name?: string;
+  path: string;
+  format?: string;
+  suffix?: string;
+  extension?: string;
+  readOnly?: boolean;
+}
+
+/**
+ * Normalize a project meta document to the legacy in-memory shape.
+ *
+ * schema v2 wrote `folders` (image folders) and `labelFolders`; schema v3
+ * adds structured `images`/`labels` plus `views[].imageId` and
+ * `labelSourceIds`. The rest of the application keeps consuming the legacy
+ * fields, so every reader funnels through this function instead of branching
+ * between schema versions.
+ */
+export function normalizeProjectMeta(raw: any): ProjectMetaContract {
+  if (!raw || typeof raw !== 'object') return raw as ProjectMetaContract;
+
+  const images: any[] | null = Array.isArray(raw.images) ? raw.images : null;
+  const legacyFolders: any[] = Array.isArray(raw.folders) ? raw.folders : [];
+  const folders = images
+    ? images.map((image: any, index: number) => ({
+      Id: Number(image.id ?? image.Id ?? index + 1),
+      path: image.path,
+      suffix: image.suffix || '',
+      extension: image.extension || '',
+      rawProfile: image.rawProfile,
+      'files in sceneGroups': image.filesInSceneGroups ?? image['files in sceneGroups'] ?? 0,
+      'files Skipped': image.filesSkipped ?? image['files Skipped'] ?? 0,
+      'files total': image.filesTotal ?? image['files total'] ?? 0,
+      'image meta': image.imageMeta ?? image['image meta'] ?? {
+        width: 'Unknown',
+        height: 'Unknown',
+        bands: 'Unknown',
+        'data type': 'uint8',
+      },
+    }))
+    : legacyFolders;
+
+  const labels: any[] | null = Array.isArray(raw.labels) ? raw.labels : null;
+  const labelPathById: Record<string, string> = {};
+  labels?.forEach((label: any) => {
+    if (label?.id && typeof label.path === 'string') {
+      labelPathById[String(label.id)] = label.path;
+    }
+  });
+  const labelFolders = labels
+    ? labels.map((label: any) => label?.path).filter((path: unknown): path is string => typeof path === 'string' && path.length > 0)
+    : (Array.isArray(raw.labelFolders) ? raw.labelFolders : []);
+
+  const views = (Array.isArray(raw.views) ? raw.views : []).map((view: any) => {
+    let labelSource = view.labelSource;
+    if (!labelSource && Array.isArray(view.labelSourceIds) && view.labelSourceIds.length > 0) {
+      const firstId = String(view.labelSourceIds[0]);
+      labelSource = labelPathById[firstId] ?? firstId;
+    }
+    if (!labelSource && view.editLabelSourceId) {
+      const editId = String(view.editLabelSourceId);
+      labelSource = labelPathById[editId] ?? editId;
+    }
+    return {
+      ...view,
+      'folder id': view.imageId ?? view['folder id'],
+      labelSource,
+    };
+  });
+
+  return {
+    ...raw,
+    folders,
+    labelFolders,
+    views,
+  } as ProjectMetaContract;
+}
+
 export interface ProjectMetaContract {
   schemaVersion: number;
   projectName: string;
   workspacePath: string;
   activeWorkspacePath?: string;
   labelFolders?: string[];
+  // schema v3: structured image / label collections. `folders` and
+  // `labelFolders` remain the legacy surface used by the rest of the UI.
+  images?: ProjectImageEntry[];
+  labels?: ProjectLabelEntry[];
   sceneGroups?: Record<string, Record<string, string>>;
   folders: {
     Id: number;                  
@@ -71,8 +172,13 @@ export interface ProjectMetaContract {
     };
   }[];
   views: {
-    id: string;                  
-    "folder id": number | string; 
+    id: string;
+    "folder id": number | string;
+    /** schema v3 image reference (same value as "folder id"). */
+    imageId?: number | string;
+    /** schema v3 structured label references. */
+    labelSourceIds?: string[];
+    editLabelSourceId?: string | null;
     labelSource?: string;
     bands: number[];             
     renderMode: 'rgb' | ColormapNames;   

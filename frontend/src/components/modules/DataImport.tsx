@@ -18,6 +18,7 @@ import { Legend } from '../ui/legend';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { SUPPORTED_TASKS, FORMAT_DETAILS, type TaskType } from '../../config/supportedFormats';
+import { normalizeProjectMeta } from '../../config/contract';
 import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
@@ -259,7 +260,7 @@ export function DataImport({ onClose }: { onClose?: () => void }) {
         const { projectMetaPath } = useStore.getState();
         if (projectMetaPath) {
           try {
-            const meta = await loadProjectMetaFromServer(projectMetaPath);
+            const meta = normalizeProjectMeta(await loadProjectMetaFromServer(projectMetaPath));
             useStore.getState().loadProjectMeta(meta);
 
             if (meta.folders && meta.folders.length > 0) {
