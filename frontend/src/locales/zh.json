@@ -903,6 +903,13 @@
       "editable": "可编辑",
       "empty": "未配置标注文件夹。"
     },
+    "annotations": {
+      "title": "标注",
+      "objects": "对象",
+      "scenes": "已标注场景",
+      "classes": "类别",
+      "attributes": "属性"
+    },
     "overview": {
       "label": "项目元数据",
       "schema": "结构版本",
@@ -961,7 +968,7 @@
     },
     "bottom": {
       "liveState": "实时项目状态",
-      "downloadJson": "下载 JSON 配置"
+      "downloadJson": "导出"
     }
   },
   "taxonomy": {

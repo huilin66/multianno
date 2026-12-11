@@ -882,6 +882,13 @@
       "editable": "Editable",
       "empty": "No label folders configured."
     },
+    "annotations": {
+      "title": "Annotations",
+      "objects": "Objects",
+      "scenes": "Annotated Scenes",
+      "classes": "Classes",
+      "attributes": "Attributes"
+    },
     "overview": {
       "label": "Project Meta",
       "schema": "Schema",
@@ -940,7 +947,7 @@
     },
     "bottom": {
       "liveState": "Live Project State",
-      "downloadJson": "Download JSON Config"
+      "downloadJson": "Export"
     }
   },
   "fileExplorer": {

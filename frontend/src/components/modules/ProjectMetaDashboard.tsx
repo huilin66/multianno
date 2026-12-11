@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import {
+  Boxes,
   Database,
-  Download,
-  Edit3,
   FolderOpen,
   Images,
   Layers,
@@ -32,6 +31,15 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     <div className="min-w-[64px]">
       <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="mt-0.5 font-mono text-base font-semibold leading-5 text-foreground">{value}</div>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-lg border border-border bg-muted/20 px-3 py-2.5">
+      <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-0.5 font-mono text-lg font-semibold leading-6 text-foreground">{value}</div>
     </div>
   );
 }
@@ -117,7 +125,7 @@ function ViewSettingsSummary({ view, t }: { view: MetaView; t: (key: string) => 
 
 export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}) {
   const { t } = useTranslation();
-  const { projectName, folders, views, setActiveModule } = useStore();
+  const { projectName, folders, views, annotations, taxonomyClasses, taxonomyAttributes, setActiveModule } = useStore();
 
   if (!folders || folders.length === 0) {
     return (
@@ -140,6 +148,7 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
   const meta: ProjectMetaContract = generateProjectMetaConfig(useStore.getState());
   const sceneCount = Object.keys(meta.sceneGroups || {}).length;
   const workspaceKey = normalizeMetaPath(meta.workspacePath || '');
+  const annotatedScenes = new Set(annotations.map((annotation) => annotation.stem)).size;
   const imagePathById = new Map(meta.images.map((image) => [String(image.id), image.path]));
 
   const handleExportJSON = () => {
@@ -288,22 +297,23 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             </table>
           )}
         </SectionCard>
+
+        <SectionCard icon={Boxes} title={t('projectMeta.annotations.title')} count={annotations.length}>
+          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+            <Metric label={t('projectMeta.annotations.objects')} value={annotations.length} />
+            <Metric label={t('projectMeta.annotations.scenes')} value={`${annotatedScenes} / ${sceneCount}`} />
+            <Metric label={t('projectMeta.annotations.classes')} value={taxonomyClasses.length} />
+            <Metric label={t('projectMeta.annotations.attributes')} value={taxonomyAttributes.length} />
+          </div>
+        </SectionCard>
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <Database className="size-3.5" />
-          <span>{t('projectMeta.bottom.liveState')}</span>
-          <span className="text-border">•</span>
-          <span className="font-mono">v{meta.schemaVersion}</span>
-        </div>
+      <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border bg-background px-4 py-3">
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={handleExportJSON} variant="outline" size="sm">
-            <Download className="mr-1.5 h-3.5 w-3.5" />
             {t('projectMeta.bottom.downloadJson')}
           </Button>
           <Button onClick={() => setActiveModule('preload')} variant="outline" size="sm">
-            <Edit3 className="mr-1.5 h-3.5 w-3.5" />
             {t('common.edit')}
           </Button>
           <Button type="button" size="sm" onClick={() => (onClose ? onClose() : setActiveModule('workspace'))}>
