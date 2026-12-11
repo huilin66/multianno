@@ -1028,62 +1028,58 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
   const renderProjectSetup = () => (
     <div className="space-y-5">
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-        <p className="mb-4 text-[10px] text-muted-foreground">
-          {t('dataPreload.project.description')}
-        </p>
+      <div className="space-y-4 rounded-xl border border-border bg-background p-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="new-project-name" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {t('dataPreload.project.name')}
+          </Label>
+          <Input
+            id="new-project-name"
+            value={projectNameDraft}
+            onChange={(e) => setProjectNameDraft(e.target.value)}
+            placeholder={t('createProject.defaultName')}
+            className="h-9 text-xs"
+            disabled={isGlobalConfirming}
+          />
+        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="new-project-name" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              {t('dataPreload.project.name')}
-            </Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="project-meta-save-dir" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {t('dataPreload.project.metaSaveDir')}
+          </Label>
+          <div className="relative">
             <Input
-              id="new-project-name"
-              value={projectNameDraft}
-              onChange={(e) => setProjectNameDraft(e.target.value)}
-              placeholder={t('createProject.defaultName')}
-              className="h-8 text-xs"
+              id="project-meta-save-dir"
+              value={projectMetaSaveDir}
+              onChange={(e) => setProjectMetaSaveDir(e.target.value)}
+              placeholder={defaultMetaSaveDir || t('dataPreload.project.metaSaveDirPlaceholder')}
+              className="h-9 pr-9 font-mono text-xs"
               disabled={isGlobalConfirming}
             />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="project-meta-save-dir" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              {t('dataPreload.project.metaSaveDir')}
-            </Label>
-            <div className="relative">
-              <Input
-                id="project-meta-save-dir"
-                value={projectMetaSaveDir}
-                onChange={(e) => setProjectMetaSaveDir(e.target.value)}
-                placeholder={defaultMetaSaveDir || t('dataPreload.project.metaSaveDirPlaceholder')}
-                className="h-8 pr-9 font-mono text-[11px]"
-                disabled={isGlobalConfirming}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
-                onClick={() => setMetaSaveDirExplorerOpen(true)}
-                disabled={isGlobalConfirming}
-                title={t('dataPreload.project.selectMetaSaveDir')}
-              >
-                <FolderOpen />
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute right-1.5 top-1/2 size-7 -translate-y-1/2"
+              onClick={() => setMetaSaveDirExplorerOpen(true)}
+              disabled={isGlobalConfirming}
+              title={t('dataPreload.project.selectMetaSaveDir')}
+            >
+              <FolderOpen className="size-4" />
+            </Button>
           </div>
         </div>
 
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-[10px]">
-          <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
-          <div className="min-w-0">
-            <span className="text-muted-foreground">{t('dataPreload.project.metaPathPreview')}: </span>
-            <span className="break-all font-mono text-foreground" title={finalProjectMetaPath}>
-              {finalProjectMetaPath || t('dataPreload.project.metaPathNotReady')}
-            </span>
-          </div>
+        <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {t('dataPreload.project.metaFile')}
+          </span>
+          <span
+            className={`min-w-0 break-all text-right font-mono text-[11px] ${finalProjectMetaPath ? 'text-foreground' : 'text-muted-foreground'}`}
+            title={finalProjectMetaPath || undefined}
+          >
+            {finalProjectMetaPath || t('dataPreload.project.metaPathNotReady')}
+          </span>
         </div>
       </div>
     </div>

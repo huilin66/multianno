@@ -645,6 +645,7 @@
       "description": "选择图像文件夹后，系统会自动生成默认视图和标注工作空间。",
       "name": "项目名称",
       "metaSaveDir": "项目元数据保存目录",
+      "metaFile": "元数据文件",
       "metaSaveDirPlaceholder": "选择项目元数据保存目录...",
       "selectMetaSaveDir": "选择项目元数据保存目录",
       "metaPathPreview": "项目元数据将保存到",

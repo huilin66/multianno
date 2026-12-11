@@ -645,6 +645,7 @@
       "description": "Select image folders and the default views and annotation workspace will be generated automatically.",
       "name": "Project Name",
       "metaSaveDir": "Project Meta Save Dir",
+      "metaFile": "Metadata file",
       "metaSaveDirPlaceholder": "Select project metadata save directory...",
       "selectMetaSaveDir": "Select project metadata save directory",
       "metaPathPreview": "Project meta will be saved to",
