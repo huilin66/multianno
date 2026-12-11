@@ -1305,7 +1305,14 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     () => getSecondaryLabelFolderPaths(labelFolders, workspacePath),
     [labelFolders, workspacePath],
   );
-  const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems);
+  const [labelIndexProgress, setLabelIndexProgress] = useState({ current: 0, total: 0 });
+  const labelIndexProgressTickRef = useRef(0);
+  const handleLabelIndexProgress = useCallback((current: number, total: number) => {
+    labelIndexProgressTickRef.current += 1;
+    if (current < total && labelIndexProgressTickRef.current % 8 !== 0) return;
+    setLabelIndexProgress({ current, total });
+  }, []);
+  const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems, handleLabelIndexProgress);
   const aggregateAnnotations = useMemo(() => {
     if (!secondaryLabelFolderIndex.ready) return annotations;
     const byStem = new Map<string, Annotation[]>();
@@ -1339,6 +1346,14 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     threshold: 80,
   });
   const [annotationTableReloadToken, setAnnotationTableReloadToken] = useState(0);
+  const [annotationTableLoading, setAnnotationTableLoading] = useState(false);
+  const handleAnnotationTableLoaded = useCallback(() => {
+    setAnnotationTableLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'annotationTable') setAnnotationTableLoading(false);
+  }, [activeTab]);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [selectedAttributeId, setSelectedAttributeId] = useState<string | null>(null);
   const [selectedAttributeValue, setSelectedAttributeValue] = useState<string | null>(null);
@@ -4050,7 +4065,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
             </Button>
             <Button
               variant={activeTab === 'annotationTable' ? 'secondary' : 'ghost'}
-              onClick={() => { setActiveTab('annotationTable'); setSelectedClassId(null); setSelectedAttributeId(null); }}
+              onClick={() => { setActiveTab('annotationTable'); setSelectedClassId(null); setSelectedAttributeId(null); setAnnotationTableLoading(true); }}
               className={`w-full justify-start h-10 font-bold transition-all ${activeTab === 'annotationTable' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 ring-1 ring-blue-200 dark:ring-blue-800' : ''}`}
             >
               <Table2 className="w-4 h-4 mr-2" /> {t('taxonomyDashboard.annotationTable', 'Annotation Table')}
@@ -4550,6 +4565,8 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
             reloadToken={annotationTableReloadToken}
             selectedAnnotationIds={selectedAnnotationIds}
             activeAnnotationId={activeAnnotationId}
+            onLoaded={handleAnnotationTableLoaded}
+            isAggregating={!secondaryLabelFolderIndex.ready}
           />
         )}
 
@@ -5782,7 +5799,25 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
           role="status"
           aria-live="polite"
         >
-          {processingProgress && (
+          {activeTab === 'annotationTable' && !secondaryLabelFolderIndex.ready && labelIndexProgress.total > 0 ? (
+            <OperationProgress
+              stageIndex={1}
+              stageCount={1}
+              stageName={t('taxonomyDashboard.preparingAnnotationTable', 'Preparing annotation table')}
+              current={labelIndexProgress.current}
+              total={labelIndexProgress.total}
+              operationKey="annotation-index-load"
+            />
+          ) : annotationTableLoading ? (
+            <OperationProgress
+              stageIndex={1}
+              stageCount={1}
+              stageName={t('taxonomyDashboard.preparingAnnotationTable', 'Preparing annotation table')}
+              current={0}
+              total={0}
+              operationKey="annotation-table-load"
+            />
+          ) : processingProgress && (
             <OperationProgress
               stageIndex={processingProgress.stageIndex}
               stageCount={processingProgress.stageCount}

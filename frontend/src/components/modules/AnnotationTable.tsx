@@ -44,6 +44,8 @@ interface AnnotationTableProps {
   reloadToken?: number;
   selectedAnnotationIds?: string[];
   activeAnnotationId?: string | null;
+  onLoaded?: () => void;
+  isAggregating?: boolean;
 }
 
 interface AnnotationTableRow {
@@ -225,6 +227,8 @@ export const AnnotationTable = React.memo(function AnnotationTable({
   reloadToken = 0,
   selectedAnnotationIds = [],
   activeAnnotationId = null,
+  onLoaded,
+  isAggregating = false,
 }: AnnotationTableProps) {
   const { t } = useTranslation();
   const workspacePath = useStore((state) => state.workspacePath);
@@ -295,6 +299,15 @@ export const AnnotationTable = React.memo(function AnnotationTable({
   const overlapScanRequestRef = React.useRef(0);
   const sceneGroupMetadataRequestRef = useRef(0);
   const isLoaded = loadedAnnotations !== null;
+  const [renderLimit, setRenderLimit] = useState(300);
+
+  useEffect(() => {
+    if (isLoaded) onLoaded?.();
+  }, [isLoaded, onLoaded]);
+
+  useEffect(() => {
+    setRenderLimit(300);
+  }, [classFilter, typeFilter, groupIdFilter, trackIdFilter, pointsFilter, attributeFilters, sceneFilter, overlapGroupFilter, hideUnselected, sortState, overlapKeys, loadedAnnotations]);
 
   useEffect(() => {
     const legacyDefaults: Array<[AnnotationTableColumnKey, number]> = [
@@ -1477,8 +1490,8 @@ export const AnnotationTable = React.memo(function AnnotationTable({
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-neutral-400">
             <Filter className="w-10 h-10 mb-3 opacity-25" />
             <p className="text-sm font-semibold">
-              {!isLoaded
-                ? t('taxonomyDashboard.annotationTableNotLoaded', 'Click “Load annotations” to populate the table.')
+              {!isLoaded || isAggregating
+                ? t('taxonomyDashboard.preparingAnnotationTable', 'Preparing annotation table')
                 : loadedAnnotations.length === 0
                 ? t('taxonomyDashboard.noAnnotations', 'No annotations in the current project.')
                 : hideUnselected && hasMainSelection
@@ -1494,7 +1507,8 @@ export const AnnotationTable = React.memo(function AnnotationTable({
             )}
           </div>
         ) : (
-          <div className="h-full max-w-full overflow-auto rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm custom-scrollbar">
+          <div className="flex h-full min-h-0 max-w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+            <div className="min-h-0 flex-1 overflow-auto custom-scrollbar">
             <table
               className="table-fixed border-collapse text-xs"
               style={{ width: `${tableWidth}px`, minWidth: `${tableWidth}px` }}
@@ -1513,7 +1527,7 @@ export const AnnotationTable = React.memo(function AnnotationTable({
                 )}
               </thead>
               <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                {displayRows.map((row, index) => {
+                {displayRows.slice(0, renderLimit).map((row, index) => {
                   const classDefinition = taxonomyClasses.find((taxonomyClass) => taxonomyClass.name === row.annotation.label);
                   const isSelected = selectedIdSet.has(String(row.annotation.id));
 
@@ -1538,6 +1552,20 @@ export const AnnotationTable = React.memo(function AnnotationTable({
                 })}
               </tbody>
             </table>
+            </div>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+              <span className="font-mono tabular-nums">
+                {t('taxonomyDashboard.showingRows', 'Showing {{shown}} of {{total}}', {
+                  shown: Math.min(renderLimit, displayRows.length),
+                  total: displayRows.length,
+                })}
+              </span>
+              {renderLimit < displayRows.length && (
+                <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => setRenderLimit((current) => current + 300)}>
+                  {t('taxonomyDashboard.loadMoreRows', 'Load more')}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>

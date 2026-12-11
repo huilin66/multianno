@@ -1632,6 +1632,9 @@
     "foundObjects": "Found {{count}} Objects!"
   },
   "taxonomyDashboard": {
+      "preparingAnnotationTable": "Preparing annotation table",
+      "showingRows": "Showing {{shown}} of {{total}}",
+      "loadMoreRows": "Load more",
       "readOnlySource": "Read-only",
       "source": "Source",
       "labelSource": "Label Source",
@@ -1642,7 +1645,7 @@
     "loadAnnotations": "Load annotations",
     "reloadAnnotations": "Reload annotations",
     "annotationTableLoadHint": "Load a snapshot of the current annotations into the table. The table will not update automatically.",
-    "annotationTableNotLoaded": "Click \"Load annotations\" to populate the table.",
+    "annotationTableNotLoaded": "Preparing annotation table…",
     "annotationSearch": "Search ID, class, text, group ID, track ID or scene group...",
     "clearAnnotationSearch": "Clear search",
     "clearFilters": "Clear filters",

@@ -1632,6 +1632,9 @@
     "foundObjects": "找到 {{count}} 个对象!"
   },
   "taxonomyDashboard": {
+      "preparingAnnotationTable": "正在统计标注",
+      "showingRows": "显示 {{shown}} / {{total}}",
+      "loadMoreRows": "加载更多",
       "readOnlySource": "只读",
       "source": "来源",
       "labelSource": "标注源",
@@ -1642,7 +1645,7 @@
     "loadAnnotations": "加载标注",
     "reloadAnnotations": "重新加载标注",
     "annotationTableLoadHint": "加载当前标注快照到表格中。表格不会自动更新。",
-    "annotationTableNotLoaded": "点击“加载标注”后显示表格内容。",
+    "annotationTableNotLoaded": "正在准备标注表格…",
     "annotationSearch": "搜索 ID、类别、文本、组 ID、Track ID 或场景组…",
     "clearAnnotationSearch": "清除搜索",
     "clearFilters": "清除筛选",

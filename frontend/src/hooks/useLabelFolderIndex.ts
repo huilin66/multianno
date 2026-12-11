@@ -65,7 +65,11 @@ export function useLabelFolderIndex(path: string, stems: string[]) {
  * used by operations that are allowed to query the whole active workspace
  * set, rather than selecting one label folder at a time.
  */
-export function useLabelFoldersIndex(paths: string[], stems: string[]) {
+export function useLabelFoldersIndex(
+  paths: string[],
+  stems: string[],
+  onProgress?: (current: number, total: number) => void,
+) {
   const normalizedPaths = uniqueLabelFolderPaths(paths);
   const pathKey = normalizedPaths.join('\u0000');
   const [state, setState] = useState<{
@@ -97,6 +101,7 @@ export function useLabelFoldersIndex(paths: string[], stems: string[]) {
             // Leave unreadable or missing files out of the aggregate index.
           }
         })));
+        onProgress?.(Math.min(stems.length, start + 8), stems.length);
       }
       if (!cancelled) setState({ pathKey, stems, objects });
     };

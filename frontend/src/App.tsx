@@ -1495,9 +1495,6 @@ export default function App() {
                   {t('taxonomyDashboard.footprintView', 'View')}: <strong className="font-mono text-blue-700 dark:text-blue-300">{views.length}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-800">
-                  {t('taxonomyDashboard.footprintSceneGroup', 'Scene Group')}: <strong className="font-mono text-foreground">{Object.keys(sceneGroups || {}).length}</strong>
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-800">
                   {t('taxonomyDashboard.footprintAnnotation', 'Annotation')}: <strong className="font-mono text-foreground">{annotations.length}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-800">
