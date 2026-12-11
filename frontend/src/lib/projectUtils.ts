@@ -92,7 +92,9 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
           const { crop: legacyCrop, ...transform } = rawTransform;
           const scaleX = transform.scaleX ?? 1;
           const isNone = v.labelSource === 'none';
-          const isWorkspace = !v.labelSource || v.labelSource === 'workspace';
+          const isWorkspace = !v.labelSource
+            || v.labelSource === 'workspace'
+            || (Boolean(mainWorkspacePath) && normalizePathKey(v.labelSource) === normalizePathKey(mainWorkspacePath));
           const labelId = !isNone && !isWorkspace && v.labelSource
             ? labelIdByPath.get(normalizePathKey(v.labelSource)) ?? null
             : null;

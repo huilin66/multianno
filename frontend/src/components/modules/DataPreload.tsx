@@ -1517,7 +1517,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                         onChange={event => updateView(view.id, { labelSource: event.target.value })}>
                         <option value="workspace">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
                         <option value="none">{t('dataPreload.views.noLabelSource')}</option>
-                        {labelFolders.map(path => <option key={path} value={path}>{path}</option>)}
+                        {labelFolders
+                          .filter(path => normalizeComparablePath(path) !== normalizeComparablePath(annotationTargetWorkspace || activeWorkspace || ''))
+                          .map(path => <option key={path} value={path}>{path}</option>)}
                       </select>
                     </label>
 
