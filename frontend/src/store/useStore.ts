@@ -266,6 +266,7 @@ export interface AppState {
   folders: FolderData[];
   views: ViewConfig[];
   workspacePath: string | null;
+  taxonomyLabelSource: string;
   labelFolders: string[];
   stems: string[];
   stemMetadata: Record<string, StemMetadata>; 
@@ -350,6 +351,7 @@ export interface AppState {
   removeView: (id: string) => void;
   clearViews: () => void;
   setWorkspacePath: (path: string | null) => void;
+  setTaxonomyLabelSource: (path: string) => void;
   setStems: (stems: string[]) => void;
   updateStemMetadata: (stem: string, data: Partial<StemMetadata>) => void;
   setSceneGroups: (groups: Record<string, Record<string, string>>) => void;
@@ -421,6 +423,7 @@ export const useStore = create<AppState>()(
       folders: [],
       views: [],
       workspacePath: null,
+      taxonomyLabelSource: '',
       labelFolders: [],
       stems: [],
       stemMetadata: {}, 
@@ -574,6 +577,7 @@ export const useStore = create<AppState>()(
           projectName: meta.projectName || 'Untitled Project',
           // The main workspace is the editable label set; reference label folders are read-only.
           workspacePath: meta.workspacePath || meta.activeWorkspacePath || mainViewLabelFolder || null,
+          taxonomyLabelSource: '',
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,
@@ -628,6 +632,7 @@ export const useStore = create<AppState>()(
         folders: [],
         views: [],              // 必须清空视图
         workspacePath: null,
+        taxonomyLabelSource: '',
         labelFolders: [],
         stems: [],
         currentStem: null,      // 类型必须是 null 而不是 ''
@@ -701,6 +706,7 @@ export const useStore = create<AppState>()(
       removeView: (id) => set((state) => ({ views: state.views.filter(v => v.id !== id) })),
       clearViews: () => set({ views: [] }),
       setWorkspacePath: (path: string | null) => set({ workspacePath: path }),
+      setTaxonomyLabelSource: (path) => set({ taxonomyLabelSource: path }),
       setStems: (stems) => set({ stems: [...stems].sort(naturalStringCompare) }),
       updateStemMetadata: (stem, data) => set((state) => ({
         stemMetadata: {

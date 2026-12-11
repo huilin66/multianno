@@ -1632,6 +1632,8 @@
     "foundObjects": "Found {{count}} Objects!"
   },
   "taxonomyDashboard": {
+      "readOnlySource": "Read-only",
+      "source": "Source",
       "labelSource": "Label Source",
       "allSources": "All Sources",
     "globalOverview": "Annotation Overview",

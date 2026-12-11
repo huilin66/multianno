@@ -1632,6 +1632,8 @@
     "foundObjects": "找到 {{count}} 个对象!"
   },
   "taxonomyDashboard": {
+      "readOnlySource": "只读",
+      "source": "来源",
       "labelSource": "标注源",
       "allSources": "全部来源",
     "globalOverview": "标注概览",

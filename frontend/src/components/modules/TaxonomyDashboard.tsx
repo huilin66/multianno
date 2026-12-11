@@ -20,7 +20,7 @@ import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import { useTranslation } from 'react-i18next';
 import { ATTRIBUTE_COLUMN_PALETTE, TAXONOMY_COLORS } from '../../config/colors';
 import { showDialog, useDialogStore, type DialogOptions, type DialogResultDetail } from '../../store/useDialogStore';
-import { getSecondaryLabelFolderPaths, uniqueLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
+import { getSecondaryLabelFolderPaths, normalizeLabelFolderPath, uniqueLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
 
 interface TaxonomyDashboardProps {
   onClose?: () => void;
@@ -1346,9 +1346,8 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   const [detailSectionsExpanded, setDetailSectionsExpanded] = useState({ browse: true, statistics: false });
   const [statsStatus, setStatsStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [statsData, setStatsData] = useState<any>(null); 
-  const [selectedLabelSource, setSelectedLabelSource] = useState<string>('__all__');
-  const selectedLabelSourceRef = useRef<string>('__all__');
-  selectedLabelSourceRef.current = selectedLabelSource;
+  const statsSourceRef = useRef<string>('');
+  const taxonomyLabelSource = useStore((s) => s.taxonomyLabelSource);
   const statsRequestIdRef = useRef(0);
   const attributeEditRestoreRef = useRef<{ value: string | null } | null>(null);
   const [activeShapeTab, setActiveShapeTab] = useState<'bbox' | 'polygon'>('polygon'); // Overview 下方的 Shape Tab
@@ -2324,12 +2323,17 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     [previewDisplayObjects, previewObjectIndex, previewDimensions]
   );
 
-  const labelSourceChoices = useMemo(
-    () => uniqueLabelFolderPaths([
-      ...(workspacePath ? [workspacePath] : []),
-      ...labelFolders,
-    ]),
-    [labelFolders, workspacePath],
+  const selectedSourcePath = useMemo(() => {
+    if (!taxonomyLabelSource) return workspacePath || '';
+    const isKnown = taxonomyLabelSource === workspacePath
+      || labelFolders.some((path) => normalizeLabelFolderPath(path) === normalizeLabelFolderPath(taxonomyLabelSource));
+    return isKnown ? taxonomyLabelSource : (workspacePath || '');
+  }, [labelFolders, taxonomyLabelSource, workspacePath]);
+
+  const isReadOnlySource = Boolean(
+    selectedSourcePath
+    && workspacePath
+    && normalizeLabelFolderPath(selectedSourcePath) !== normalizeLabelFolderPath(workspacePath),
   );
 
   const getSaveDirs = (): string[] => {
@@ -2344,16 +2348,8 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   // The label source switch only scopes read-only statistics and cache checks.
   // Taxonomy writes keep operating on the full active label set.
   const getStatisticsSaveDirs = (): string[] => {
-    const selected = selectedLabelSourceRef.current;
-    if (selected && selected !== '__all__') return [selected];
+    if (selectedSourcePath) return [selectedSourcePath];
     return getSaveDirs();
-  };
-
-  const handleLabelSourceChange = (value: string) => {
-    if (value === selectedLabelSource) return;
-    setSelectedLabelSource(value);
-    setStatsData(null);
-    setStatsStatus('idle');
   };
 
   const handleOpenPreviewScene = useCallback((stem: string) => {
@@ -2937,6 +2933,11 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
       description: 'System reserved class for soft-deleted items.',
     });
   }, [taxonomyClasses, addTaxonomyClass]);
+  useEffect(() => {
+    setStatsData(null);
+    setStatsStatus('idle');
+  }, [selectedSourcePath]);
+
   // Use a cheap file-metadata revision check before initializing statistics.
   // The annotation table itself reads the already-loaded in-memory snapshot,
   // so its first load remains local and does not trigger a JSON scan.
@@ -2964,7 +2965,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     };
 
     void initializeTaxonomyData();
-  }, [folders, labelFolders, workspacePath, selectedLabelSource]);
+  }, [folders, labelFolders, workspacePath, selectedSourcePath]);
 
   useEffect(() => {
     // The table is snapshot-based. Reload it once the read-only secondary
@@ -2993,7 +2994,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   const loadStatistics = async (forceRefresh: boolean, showProgress = false) => {
     if (folders.length === 0) return;
     const { statsCacheValid } = useStore.getState() as any;
-    if (!forceRefresh && statsCacheValid && statsData) {
+    if (!forceRefresh && statsCacheValid && statsData && statsSourceRef.current === selectedSourcePath) {
       setStatsStatus('done');
       return;
     }
@@ -3032,6 +3033,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
       const dataStr = JSON.stringify(rawData).replace(/"rectangle"/gi, '"bbox"').replace(/"Rectangle"/g, '"bbox"');
       const data = JSON.parse(dataStr);
       
+      statsSourceRef.current = selectedSourcePath;
       setStatsData(data);
 
       // 🌟 核心优化：智能感知默认 Tab
@@ -4054,30 +4056,6 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
               <Table2 className="w-4 h-4 mr-2" /> {t('taxonomyDashboard.annotationTable', 'Annotation Table')}
             </Button>
 
-            <div className="mt-2 space-y-1 px-1">
-              <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t('taxonomyDashboard.labelSource', 'Label Source')}
-              </div>
-              <Select value={selectedLabelSource} onValueChange={handleLabelSourceChange}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue>
-                    {selectedLabelSource === '__all__'
-                      ? t('taxonomyDashboard.allSources', 'All Sources')
-                      : (selectedLabelSource.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || selectedLabelSource)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__" className="text-xs">
-                    {t('taxonomyDashboard.allSources', 'All Sources')}
-                  </SelectItem>
-                  {labelSourceChoices.map((path) => (
-                    <SelectItem key={path} value={path} className="text-xs" title={path}>
-                      {path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
             <Button
               variant="ghost"
               onClick={() => setExpanded((previous) => ({ ...previous, taxonomy: !previous.taxonomy }))}
@@ -4206,10 +4184,10 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
                       </>
                     ) : (
                       <>
-                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400 bg-transparent" onClick={() => handleAdd('classes')}>
+                        <Button variant="outline" disabled={isReadOnlySource} className="h-7 text-[10px] flex-1 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400 bg-transparent" onClick={() => handleAdd('classes')}>
                           <Plus className="w-3 h-3 mr-1"/> {t('common.add')}
                         </Button>
-                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 bg-transparent" onClick={() => { setActiveTab('classes'); fileInputRef.current?.click(); }}>
+                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 bg-transparent" disabled={isReadOnlySource} onClick={() => { setActiveTab('classes'); fileInputRef.current?.click(); }}>
                           <Download className="w-3 h-3 mr-1"/> {t('common.import')}
                         </Button>
                       </>
@@ -4312,10 +4290,10 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
                       </>
                     ) : (
                       <>
-                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400 bg-transparent" onClick={() => handleAdd('attributes')}>
+                        <Button variant="outline" disabled={isReadOnlySource} className="h-7 text-[10px] flex-1 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400 bg-transparent" onClick={() => handleAdd('attributes')}>
                           <Plus className="w-3 h-3 mr-1"/> {t('common.add')}
                         </Button>
-                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 bg-transparent" onClick={() => { setActiveTab('attributes'); fileInputRef.current?.click(); }}>
+                        <Button variant="outline" className="h-7 text-[10px] flex-1 border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 bg-transparent" disabled={isReadOnlySource} onClick={() => { setActiveTab('attributes'); fileInputRef.current?.click(); }}>
                           <Download className="w-3 h-3 mr-1"/> {t('common.import')}
                         </Button>
                       </>
@@ -4577,7 +4555,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
 
         {/* 🌟 模式 C：Classes 单类专属展示 */}
         {activeTab === 'classes' && activeClass && (
-          <div className="flex-1 flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
+          <div className={`flex-1 flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950 ${isReadOnlySource ? '[&_button]:pointer-events-none [&_input]:pointer-events-none [&_select]:pointer-events-none [&_textarea]:pointer-events-none [&_button]:opacity-50 [&_input]:opacity-60' : ''}`}>
             
             {/* 顶栏：干净内联的编辑工具栏 (已去重合并) */}
             <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between shrink-0 shadow-sm z-10">
@@ -5163,7 +5141,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
 
         {/* 🌟 模式 C：Attributes 详情与统计看板 */}
         {activeTab === 'attributes' && activeAttribute && (
-          <div className="flex-1 flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
+          <div className={`flex-1 flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950 ${isReadOnlySource ? '[&_button]:pointer-events-none [&_input]:pointer-events-none [&_select]:pointer-events-none [&_textarea]:pointer-events-none [&_button]:opacity-50 [&_input]:opacity-60' : ''}`}>
             
             {/* 1. 紧凑标题：名称仍可直接编辑，属性值管理放入独立窗口 */}
             <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shrink-0 shadow-sm z-10">

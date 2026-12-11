@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Menu, Settings, Airplay, CloudLightning, Tag, Download, FolderDown, FolderCog, Folders, Database, FolderPlus, Upload, Sun, Moon, Tags, RefreshCw, Wrench, Loader2, Route, Layers, Save, Clock, ArrowRight, Target, GitCompare } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
 import { Label } from './components/ui/label';
@@ -673,6 +674,26 @@ export default function App() {
     resetProject,
     labelFolders,
   } = useStore();
+
+  const taxonomyLabelSource = useStore((s) => s.taxonomyLabelSource);
+  const setTaxonomyLabelSource = useStore((s) => s.setTaxonomyLabelSource);
+
+  const taxonomySourceKey = (path: string) => path.trim().replace(/[\\/]+$/, '').toLowerCase();
+  const taxonomySourceOptions = (() => {
+    const seen = new Set<string>();
+    return [workspacePath, ...labelFolders]
+      .filter((path): path is string => Boolean(path))
+      .filter((path) => {
+        const key = taxonomySourceKey(path);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  })();
+  const taxonomySourceValue = taxonomyLabelSource
+    && taxonomySourceOptions.some((path) => taxonomySourceKey(path) === taxonomySourceKey(taxonomyLabelSource))
+    ? taxonomyLabelSource
+    : (workspacePath || taxonomySourceOptions[0] || '');
   const annotationLastSavedTime = useStore((s) => s.annotationLastSavedTime);
   const [taxonomyCacheTimestamp, setTaxonomyCacheTimestamp] = useState<string | null>(null);
   const hasAttributeContent = hasAnnotationAttributeContent(annotations, taxonomyAttributes);
@@ -1446,10 +1467,29 @@ export default function App() {
         <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 pr-14 border-b border-border shrink-0 flex-row items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
-              <DialogTitle className="min-w-0 truncate">
-                {t('menu.annotationManager')}
-                {useStore.getState().labelFolders.length > 0 && <span className="ml-2 text-xs text-muted-foreground">{t('dataPreload.workspace.mainWorkspace')}</span>}
-              </DialogTitle>
+              <DialogTitle className="min-w-0 truncate">{t('menu.annotationManager')}</DialogTitle>
+              <div className="flex shrink-0 items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">{t('taxonomyDashboard.source', 'Source')}:</span>
+                <Select value={taxonomySourceValue} onValueChange={setTaxonomyLabelSource}>
+                  <SelectTrigger className="h-7 w-[180px] text-[11px]">
+                    <SelectValue>
+                      {taxonomySourceValue.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || taxonomySourceValue}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {taxonomySourceOptions.map((path) => (
+                      <SelectItem key={path} value={path} className="text-xs" title={path}>
+                        {path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {taxonomySourceValue && workspacePath && taxonomySourceKey(taxonomySourceValue) !== taxonomySourceKey(workspacePath) && (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                    {t('taxonomyDashboard.readOnlySource', 'Read-only')}
+                  </span>
+                )}
+              </div>
               <span className="shrink-0 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 dark:border-blue-800 dark:bg-blue-950/40">
                   {t('taxonomyDashboard.footprintView', 'View')}: <strong className="font-mono text-blue-700 dark:text-blue-300">{views.length}</strong>
