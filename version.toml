@@ -1,6 +1,6 @@
 [project]
 name = "MultiAnno"
-version = "4.2.0"
+version = "4.2.1"
 version_scheme = "semver"
 release_date = "2026-12-11"
 

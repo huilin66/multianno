@@ -11,7 +11,7 @@ import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { COLOR_MAPS, BAND_COLORS, BAND_UNSELECTED_STYLE } from '../../config/colors';
 import { SUPPORTED_IMAGE_EXTENSIONS } from '../../config/supportedFormats';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
-import { SideNav, SideNavFooter, SideNavItem, SideNavLegend, SideNavList } from '../layout/SideNav';
+import { SideNav, SideNavItem, SideNavLegend, SideNavList } from '../layout/SideNav';
 import { statusText } from '../layout/statusStyles';
 import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
@@ -246,9 +246,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     return joinPath(saveDir, getProjectMetaFileName(projectNameDraft));
   }, [defaultMetaSaveDir, isCreatingProject, projectMetaPath, projectMetaSaveDir, projectNameDraft]);
 
-  const workspaceStatus = labelFolders.length > 0
-    ? (activeWorkspace ? 'defined' : 'pending')
-    : (isWorkspaceCustom ? 'defined' : 'default');
   const selectedAnnotationCandidate = useMemo(
     () => annotationCandidates.find(candidate => candidate.source_path === selectedAnnotationPath),
     [annotationCandidates, selectedAnnotationPath],
@@ -1635,33 +1632,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               );
             })}
           </SideNavList>
-          <SideNavFooter className="space-y-2">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('dataPreload.summary.title')}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-              <div className="rounded-md bg-background/60 px-2 py-1.5">
-                <div className="text-muted-foreground">{t('dataPreload.steps.folders')}</div>
-                <div className="mt-0.5 font-semibold text-foreground">{folders.length}</div>
-              </div>
-              <div className="rounded-md bg-background/60 px-2 py-1.5">
-                <div className="text-muted-foreground">{t('dataPreload.steps.views')}</div>
-                <div className="mt-0.5 font-semibold text-foreground">{views.length}</div>
-              </div>
-              <div className="col-span-2 flex items-center justify-between rounded-md bg-background/60 px-2 py-1.5">
-                <span className="text-muted-foreground">{t('dataPreload.steps.workspace')}</span>
-                <span className={`font-semibold ${
-                  workspaceStatus === 'default'
-                    ? 'text-gray-500 dark:text-gray-400'
-                    : 'text-blue-600 dark:text-blue-400'
-                }`}>
-                  {workspaceStatus === 'pending'
-                    ? t('dataPreload.legend.pending')
-                    : workspaceStatus === 'default' ? 'default' : 'defined'}
-                </span>
-              </div>
-            </div>
-          </SideNavFooter>
           <SideNavLegend items={[
             { status: 'required', label: t('dataPreload.legend.required') },
             { status: 'done', label: t('dataPreload.legend.configured') },
