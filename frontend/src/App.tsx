@@ -455,7 +455,7 @@ function DataUpdateSettings({
           if (!isBusy) setIsModalOpen(open);
         }}
       >
-        <DialogContent className="flex max-h-[min(88vh,760px)] w-[calc(100vw-2rem)] max-w-2xl flex-col overflow-hidden border-neutral-200 p-0 dark:border-neutral-800 sm:max-w-2xl">
+        <DialogContent className="flex max-h-[min(88vh,760px)] w-[calc(100vw-2rem)] max-w-2xl flex-col overflow-hidden border-neutral-200 gap-0 p-0 dark:border-neutral-800 sm:max-w-2xl">
           <DialogHeader className="shrink-0 border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1376,7 +1376,7 @@ export default function App() {
         open={activeModule === 'loadproject'}
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-xl sm:max-w-xl p-0 border-border overflow-hidden">
+        <DialogContent className="max-w-xl sm:max-w-xl gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 border-b shrink-0">
             <DialogTitle>{t('menu.loadProject')}</DialogTitle>
           </DialogHeader>
@@ -1390,7 +1390,7 @@ export default function App() {
         open={activeModule === 'preload'}
         onOpenChange={(open) => !open && handleClosePreload()}
       >
-        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col p-0 border-border">
+        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col gap-0 p-0 border-border">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t(isCreatingProject ? 'menu.createProject' : 'menu.dataPreload')}</DialogTitle>
           </DialogHeader>
@@ -1404,7 +1404,7 @@ export default function App() {
         open={activeModule === 'extent'}
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 border-border">
+        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.viewExtentCheck')}</DialogTitle>
           </DialogHeader>
@@ -1488,7 +1488,7 @@ export default function App() {
         open={activeModule === 'scene_group_manager'}
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 border-border overflow-hidden">
+        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.sceneGroupManager')}</DialogTitle>
           </DialogHeader>
@@ -1503,7 +1503,7 @@ export default function App() {
         disablePointerDismissal
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col p-0 border-border overflow-hidden">
+        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.importData')}</DialogTitle>
           </DialogHeader>
@@ -1518,7 +1518,7 @@ export default function App() {
         disablePointerDismissal
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col p-0 border-border overflow-hidden">
+        <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.exportData')}</DialogTitle>
           </DialogHeader>
@@ -1532,7 +1532,7 @@ export default function App() {
         open={activeModule === 'local_visualization'}
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 border-border overflow-hidden shadow-2xl">
+        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden shadow-2xl">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.localVisualization')}</DialogTitle>
           </DialogHeader>

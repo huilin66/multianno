@@ -176,7 +176,7 @@ export function DrawingObjectEditorSettingsModal({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="flex max-h-[min(92vh,900px)] w-[calc(100vw-2rem)] max-w-2xl flex-col overflow-hidden border-neutral-200 p-0 dark:border-neutral-800 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[min(92vh,900px)] w-[calc(100vw-2rem)] max-w-2xl flex-col overflow-hidden border-neutral-200 gap-0 p-0 dark:border-neutral-800 sm:max-w-2xl">
         <DialogHeader className="shrink-0 border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">

@@ -263,7 +263,7 @@ export function FileExplorerDialog({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-3xl sm:max-w-3xl p-0 border-border overflow-hidden">
+      <DialogContent className="max-w-3xl sm:max-w-3xl gap-0 p-0 border-border overflow-hidden">
         <DialogHeader className="p-4 border-b border-border shrink-0">
           <DialogTitle>{t('fileExplorer.title')}</DialogTitle>
         </DialogHeader>
