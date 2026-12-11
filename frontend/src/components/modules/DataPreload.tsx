@@ -161,31 +161,21 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     });
   };
 
-  // Reset removes every added label folder and keeps only the main workspace.
+  // Reset empties the label folder list, including the main workspace.
   const resetLabelFolders = () => {
     const state = useStore.getState();
-    const workspaceKey = normalizeComparablePath(state.workspacePath || '');
-    const keptFolders = workspaceKey
-      ? state.labelFolders.filter(folder => normalizeComparablePath(folder) === workspaceKey)
-      : [];
-    const keptKeys = new Set(keptFolders.map(folder => normalizeComparablePath(folder)));
-    const removedKeys = new Set(
-      state.labelFolders
-        .filter(folder => !keptKeys.has(normalizeComparablePath(folder)))
-        .map(folder => normalizeComparablePath(folder)),
-    );
     useStore.setState({
-      labelFolders: keptFolders,
+      labelFolders: [],
+      workspacePath: null,
       views: state.views.map(view => (
-        view.labelSource
-        && view.labelSource !== 'workspace'
-        && view.labelSource !== 'none'
-        && removedKeys.has(normalizeComparablePath(view.labelSource))
+        view.labelSource && view.labelSource !== 'workspace' && view.labelSource !== 'none'
           ? { ...view, labelSource: 'none' }
           : view
       )),
     });
     setLabelFolderPath('');
+    setWorkspacePath(defaultWorkspacePath);
+    setIsWorkspaceCustom(false);
   };
   const [placeholders, setPlaceholders] = useState<{ id: string; path: string; suffix: string }[]>([]);
   const [explorerOpen, setExplorerOpen] = useState(false);
