@@ -492,35 +492,29 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             </tbody>
           </table>
           {(orderedClasses.length > 0 || taxonomyAttributes.length > 0) && (
-            <div className="space-y-2.5 border-t border-border px-4 py-3">
+            <div className="space-y-1 border-t border-border px-4 py-3 text-[11px]">
               {orderedClasses.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t('projectMeta.annotations.classes')}:
                   </span>
                   {orderedClasses.map((cls) => (
-                    <span
-                      key={cls.id}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2 py-0.5 text-[11px] text-foreground"
-                    >
+                    <span key={cls.id} className="inline-flex items-center gap-1 text-foreground">
                       <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cls.color }} />
-                      <span>{cls.name}</span>
+                      {cls.name}
                     </span>
                   ))}
                 </div>
               )}
               {taxonomyAttributes.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t('projectMeta.annotations.attributes')}:
                   </span>
                   {taxonomyAttributes.map((attr) => (
-                    <span
-                      key={attr.id}
-                      className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 px-2 py-0.5 text-[11px] text-foreground"
-                    >
-                      <span>{attr.name}</span>
-                      <span className="font-mono text-[10px] text-muted-foreground">({attr.type})</span>
+                    <span key={attr.id} className="text-foreground">
+                      {attr.name}
+                      <span className="ml-0.5 text-[10px] text-muted-foreground">({attr.type})</span>
                     </span>
                   ))}
                 </div>
