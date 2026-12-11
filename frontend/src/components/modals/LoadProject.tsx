@@ -107,7 +107,7 @@ export function LoadProject({ onClose }: { onClose: () => void }) {
 
             const state = useStore.getState();
             const mainImageId = meta.views?.find((v: any) => v.isMain)?.imageId;
-            const mainFolder = meta.images?.find((image: any) => image.id === mainImageId) || meta.images[0];
+            const mainFolder = meta.images?.find((image: any) => String(image.id) === String(mainImageId)) || meta.images[0];
             const loadPath = state.workspacePath || mainFolder?.path || '';
             
             if (loadPath) {

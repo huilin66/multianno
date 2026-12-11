@@ -508,7 +508,7 @@ sceneGroups[stem][folderPath] = fileName
 - `id`
 - `imageId`（引用 `images[].id`）
 - `labelSourceIds`（引用 `labels[].id`）
-- `editLabelSourceId`（编辑后写入的标注集）
+- `editLabelSourceId`：`'workspace'`（写入 `workspacePath`）、`'none'`（不加载标注）或 `labels[].id`（只读参考标注集）
 - `bands`
 - `renderMode`
 - `isMain`

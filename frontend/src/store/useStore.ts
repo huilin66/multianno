@@ -525,9 +525,23 @@ export const useStore = create<AppState>()(
           ...loadedClassIds.filter((id: string) => !savedClassOrder.includes(id)),
         ];
         const labelPathById = new Map((meta.labels || []).map((label) => [String(label.id), label.path] as const));
+        const workspaceKey = normalizeWorkspacePath(meta.workspacePath || '');
         const loadedViews = (meta.views || []).map(v => {
-          const labelId = v.editLabelSourceId ?? v.labelSourceIds?.[0] ?? null;
-          const labelSource = labelId ? labelPathById.get(String(labelId)) : undefined;
+          const editId = v.editLabelSourceId ?? null;
+          let labelSource: string;
+          if (editId === 'none') {
+            labelSource = 'none';
+          } else if (editId === 'workspace' || editId === null) {
+            // Legacy v3 drafts stored the main workspace as "no label id".
+            labelSource = 'workspace';
+          } else {
+            const sourcePath = labelPathById.get(String(editId)) ?? labelPathById.get(String(v.labelSourceIds?.[0] ?? ''));
+            // A label set that points at the main workspace is the editable workspace,
+            // not an external read-only reference.
+            labelSource = sourcePath && workspaceKey && normalizeWorkspacePath(sourcePath) === workspaceKey
+              ? 'workspace'
+              : sourcePath || 'workspace';
+          }
           return normalizeViewCrop({
             id: v.id,
             labelSource,
@@ -556,8 +570,8 @@ export const useStore = create<AppState>()(
 
         set({
           projectName: meta.projectName || 'Untitled Project',
-          // The main view's label folder is the main workspace.
-          workspacePath: mainViewLabelFolder || meta.activeWorkspacePath || meta.workspacePath || null,
+          // The main workspace is the editable label set; reference label folders are read-only.
+          workspacePath: meta.workspacePath || meta.activeWorkspacePath || mainViewLabelFolder || null,
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,

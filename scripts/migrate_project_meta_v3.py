@@ -56,7 +56,14 @@ def _migrate_image(raw: dict, index: int) -> dict:
             "bands": _pick(meta, "bands", default=1) or 1,
             "dataType": _pick(meta, "dataType", "data type", default="uint8") or "uint8",
         }
+    raw_profile = _pick(raw, "rawProfile")
+    if raw_profile:
+        image["rawProfile"] = raw_profile
     return image
+
+
+def _path_key(value: str) -> str:
+    return value.strip().replace("\\", "/").rstrip("/").lower()
 
 
 def migrate(meta: dict) -> dict:
@@ -67,12 +74,16 @@ def migrate(meta: dict) -> dict:
     image_ids = [image["id"] for image in images]
 
     workspace_path = meta.get("workspacePath") or ""
+    workspace_key = _path_key(workspace_path)
     label_paths = []
     for path in meta.get("labelFolders") or []:
-        if path and path not in label_paths:
+        if path and path != "workspace" and path != "none" and path not in label_paths:
             label_paths.append(path)
-    if not label_paths and workspace_path:
-        label_paths.append(workspace_path)
+    # Views may reference label folders that were never added to labelFolders.
+    for raw in meta.get("views") or []:
+        path = raw.get("labelSource")
+        if path and path not in ("workspace", "none") and path not in label_paths:
+            label_paths.append(path)
 
     labels = []
     path_to_label_id = {}
@@ -84,8 +95,10 @@ def migrate(meta: dict) -> dict:
                 "id": label_id,
                 "name": os.path.basename(path.rstrip("/\\")) or path,
                 "path": path,
-                "format": "json",
-                "readOnly": bool(workspace_path) and path != workspace_path,
+                "format": "multianno",
+                "suffix": "",
+                "extension": ".json",
+                "readOnly": bool(workspace_key) and _path_key(path) != workspace_key,
             }
         )
 
@@ -98,14 +111,22 @@ def migrate(meta: dict) -> dict:
             image_id = image_ids[0] if image_ids else 1
 
         source_path = raw.get("labelSource")
-        label_id = path_to_label_id.get(source_path) if source_path else None
-        if label_id is None and workspace_path:
-            label_id = path_to_label_id.get(workspace_path)
+        if source_path == "none":
+            edit_label_source_id = "none"
+        elif not source_path or source_path == "workspace" or _path_key(source_path) == workspace_key:
+            edit_label_source_id = "workspace"
+        else:
+            edit_label_source_id = path_to_label_id.get(source_path)
+            if edit_label_source_id is None:
+                edit_label_source_id = "workspace"
 
         view = {
             "id": raw.get("id", f"view {len(views) + 1}"),
             "imageId": image_id,
-            "labelSourceIds": [label_id] if label_id else [],
+            "labelSourceIds": [edit_label_source_id]
+            if edit_label_source_id not in ("workspace", "none")
+            else [],
+            "editLabelSourceId": edit_label_source_id,
             "bands": raw.get("bands") or [1],
             "renderMode": raw.get("renderMode") or "gray",
             "isMain": bool(raw.get("isMain", len(views) == 0)),
@@ -113,8 +134,6 @@ def migrate(meta: dict) -> dict:
             or {"scaleX": 1, "scaleY": 1, "offsetX": 0, "offsetY": 0},
             "crop": raw.get("crop") or {"t": 0, "r": 100, "b": 100, "l": 0},
         }
-        if label_id:
-            view["editLabelSourceId"] = label_id
         if raw.get("settings") is not None:
             view["settings"] = raw["settings"]
         views.append(view)

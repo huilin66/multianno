@@ -304,7 +304,7 @@ export function SyncAnnotation({ autoSave, onOpenTrackIdWindow, onOpenTrackIdMap
     setSceneSubset(subset);
   }, []);
   const focusedLabelSource = views.find(view => view.id === focusedViewId)?.labelSource;
-  const focusedReference = Boolean(focusedLabelSource && focusedLabelSource !== 'workspace');
+  const focusedReference = Boolean(focusedLabelSource && focusedLabelSource !== 'workspace' && focusedLabelSource !== 'none');
   const focusedReferenceObjects = useMemo(() => {
     if (!focusedLabelSource || !focusedReference) return undefined;
     const view = views.find(item => item.id === focusedViewId);
@@ -1064,7 +1064,7 @@ const handleAIPredict = async (prompts: SAMPoint[]) => {
     const mainY = (e.clientY - rect.top - viewport.panY) / viewport.zoom;
     // 🌟 优先拦截 2：Pan 工具，或者处于 Auto/VQA 模式下的 AI 工具，左键直接变为漫游拖拽！
     const source = views.find(view => view.id === viewId)?.labelSource;
-    if ((source && source !== 'workspace') || tool === 'pan' || (tool === 'ai_anno' && activeAITab !== 'semi')) {
+    if ((source && source !== 'workspace' && source !== 'none') || tool === 'pan' || (tool === 'ai_anno' && activeAITab !== 'semi')) {
       e.preventDefault();
       setIsPanning(true);
       setPanStart({ mouseX: e.clientX, mouseY: e.clientY, panX: viewport.panX, panY: viewport.panY });

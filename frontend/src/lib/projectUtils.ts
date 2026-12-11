@@ -7,18 +7,20 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
+      let json: any;
       try {
-        const json = JSON.parse(e.target?.result as string);
-        // 简单校验一下文件格式
-        if (!Array.isArray(json.views) || !Array.isArray(json.images) || !Array.isArray(json.labels)) {
-          throw new Error("Invalid project file format: schema v3 requires images, labels and views.");
-        }
-        resolve(json as ProjectMetaContract);
-      } catch (err) {
-        reject(new Error("Failed to parse JSON file"));
+        json = JSON.parse(e.target?.result as string);
+      } catch {
+        reject(new Error('Failed to parse JSON file'));
+        return;
       }
+      if (!Array.isArray(json.views) || !Array.isArray(json.images) || !Array.isArray(json.labels)) {
+        reject(new Error('Invalid project file format: MultiAnno 4.0 requires schema v3 (images, labels, views).'));
+        return;
+      }
+      resolve(json as ProjectMetaContract);
     };
-    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onerror = () => reject(new Error('Failed to read file'));
     reader.readAsText(file);
   });
 };
@@ -26,9 +28,10 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
 export function generateProjectMetaConfig(state: AppState): ProjectMetaContract {
   const { folders, views, taxonomyClasses, taxonomyAttributes, sceneGroups, classOrder } = state;
   const mainViewLabelSource = views.find(view => view.isMain)?.labelSource;
-  const mainWorkspacePath = mainViewLabelSource && mainViewLabelSource !== 'workspace' && mainViewLabelSource !== 'none'
-    ? mainViewLabelSource
-    : state.workspacePath || '';
+  const mainWorkspacePath = state.workspacePath
+    || (mainViewLabelSource && mainViewLabelSource !== 'workspace' && mainViewLabelSource !== 'none'
+      ? mainViewLabelSource
+      : '');
   const defaultCrop = { t: 0, r: 100, b: 100, l: 0 };
   const classIds = (taxonomyClasses || []).map((c) => c.id);
   const savedClassOrder = Array.isArray(classOrder) ? classOrder : [];
@@ -88,14 +91,16 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
           const rawTransform = (v.transform || {}) as typeof v.transform & { crop?: typeof v.crop };
           const { crop: legacyCrop, ...transform } = rawTransform;
           const scaleX = transform.scaleX ?? 1;
-          const labelId = v.labelSource
+          const isNone = v.labelSource === 'none';
+          const isWorkspace = !v.labelSource || v.labelSource === 'workspace';
+          const labelId = !isNone && !isWorkspace && v.labelSource
             ? labelIdByPath.get(normalizePathKey(v.labelSource)) ?? null
             : null;
           return {
             id: v.isMain ? 'main view' : `aug view ${i}`,
             imageId: fIndex >= 0 ? fIndex + 1 : 'Unknown',
             labelSourceIds: labelId ? [labelId] : [],
-            editLabelSourceId: labelId,
+            editLabelSourceId: isNone ? 'none' : isWorkspace ? 'workspace' : labelId,
             bands: v.bands,
             renderMode: v.bands.length === 3 ? 'rgb' : (v.colormap || 'gray'),
             isMain: v.isMain,

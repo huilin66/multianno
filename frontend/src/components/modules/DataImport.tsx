@@ -273,7 +273,7 @@ export function DataImport({ onClose }: { onClose?: () => void }) {
                 useStore.getState().setCurrentStem(sortedStems[0]);
 
                 const mainImageId = meta.views?.find((v: any) => v.isMain)?.imageId;
-                const mainFolder = meta.images.find((image: any) => image.id === mainImageId) || meta.images[0];
+                const mainFolder = meta.images.find((image: any) => String(image.id) === String(mainImageId)) || meta.images[0];
 
                 const loadPath = useStore.getState().workspacePath || mainFolder?.path || '';
                 if (loadPath) {

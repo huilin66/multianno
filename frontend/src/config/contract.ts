@@ -70,7 +70,13 @@ export interface ProjectViewV3 {
   id: string;
   imageId: number | string;
   labelSourceIds: string[];
-  editLabelSourceId: string | null;
+  /**
+   * Label set this view edits:
+   * - `'workspace'` — the project's main workspace (`workspacePath`)
+   * - `'none'` — the view loads no labels and is not editable
+   * - a `labels[].id` — an external label set (read-only reference)
+   */
+  editLabelSourceId: 'workspace' | 'none' | string | null;
   bands: number[];
   renderMode: 'rgb' | ColormapNames;
   isMain: boolean;

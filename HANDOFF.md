@@ -506,7 +506,7 @@ Important fields:
 - `id`
 - `imageId` (references `images[].id`)
 - `labelSourceIds` (references `labels[].id`)
-- `editLabelSourceId` (label set written by edits)
+- `editLabelSourceId`: `'workspace'` (edits go to `workspacePath`), `'none'` (view loads no labels), or a `labels[].id` (read-only reference set)
 - `bands`
 - `renderMode`
 - `isMain`

@@ -250,12 +250,12 @@ export function LocalVisualization() {
 
       const data = JSON.parse(responseData.content);
 
-      if (!data.views || !data.images) {
-        throw new Error("Project file missing views or image folders");
+      if (!data.views || !data.images || !data.labels) {
+        throw new Error("Project file missing schema v3 fields (images, labels, views)");
       }
 
       const mappedViews: ViewMeta[] = data.views.map((view: any) => {
-        const matchedFolder = data.images.find((image: any) => image.id === view.imageId);
+        const matchedFolder = data.images.find((image: any) => String(image.id) === String(view.imageId));
         return {
           name: view.id || t('localVis.preview.unknownView'),
           folder_path: matchedFolder ? matchedFolder.path : t('localVis.preview.pathNotFound'),
