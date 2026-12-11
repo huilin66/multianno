@@ -1546,7 +1546,7 @@ export default function App() {
         open={activeModule === 'meta'}
         onOpenChange={(open) => !open && setActiveModule('workspace')}
       >
-        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 border-border overflow-hidden">
+        <DialogContent className="max-w-[95vw] sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
           <DialogHeader className="p-4 border-b border-border shrink-0">
             <DialogTitle>{t('menu.projectMeta')}</DialogTitle>
           </DialogHeader>
