@@ -664,8 +664,8 @@
     },
     "information": {
       "title": "Information",
-      "singleView": "One View:\nView Align is not needed. After confirmation, MultiAnno will enter the annotation workspace directly.",
-      "multiView": "Multiple Views:\nView Align will be shown next to align the configured views.",
+      "singleView": "Single Image Source:\nView Align is not needed. After confirmation, MultiAnno will enter the annotation workspace directly.",
+      "multiView": "Multiple Image Sources:\nView Align will be shown next to align the configured views.",
       "annotationExists": "Annotation Exists:\nThis workspace contains existing annotations. Confirm to load them before continuing.",
       "annotationDetected": "Annotation Source Detected:\n{{format}} matches {{matched}} images and contains about {{objects}} objects. Confirm to import it."
     },

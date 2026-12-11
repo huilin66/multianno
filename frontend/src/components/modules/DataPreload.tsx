@@ -273,6 +273,10 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   );
   const annotationTargetWorkspace = isWorkspaceCustom ? workspacePath.trim() : defaultWorkspacePath;
 
+  // View Align is only needed when views come from more than one image source.
+  // Multiple views of the same image (multi-label display) need no alignment.
+  const needsViewAlignment = new Set(views.map(view => view.folderId).filter(Boolean)).size > 1;
+
   // Both source rows show folder paths; long values are truncated in the trigger.
   const mainWorkspaceSourcePath = annotationTargetWorkspace || activeWorkspace || '';
   const truncateSourcePath = (path: string) => (path.length > 70 ? '...' + path.slice(-70) : path);
@@ -851,7 +855,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
         ? (activeWorkspace?.trim() || defaultWorkspacePath)
         : (isWorkspaceCustom ? workspacePath.trim() : defaultWorkspacePath);
       const finalPath = configuredPath;
-      const shouldEnterAnnotationDirectly = views.length === 1;
+      const shouldEnterAnnotationDirectly = !needsViewAlignment;
       let hasExistingAnnotations = false;
 
       if (finalPath) {
@@ -1729,7 +1733,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
             {isGlobalConfirming ? (
               <>{t('common.processing')}</>
             ) : (
-              <>{t(views.length === 1 ? 'dataPreload.confirmAndStartAnnotation' : 'dataPreload.confirmAndAlign')}</>
+              <>{t(needsViewAlignment ? 'dataPreload.confirmAndAlign' : 'dataPreload.confirmAndStartAnnotation')}</>
             )}
           </Button>
         </div>

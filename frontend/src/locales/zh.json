@@ -664,8 +664,8 @@
     },
     "information": {
       "title": "提示信息",
-      "singleView": "单个 View：\n无需进行视图对齐，确认后将直接进入标注工作区。",
-      "multiView": "多个 View：\n下一步将进入视图对齐，用于对齐当前配置的多个视图。",
+      "singleView": "单一图像源：\n无需进行视图对齐，确认后将直接进入标注工作区。",
+      "multiView": "多个图像源：\n下一步将进入视图对齐，用于对齐当前配置的多个视图。",
       "annotationExists": "已有标注：\n当前工作空间包含已有标注，确认后将加载这些标注。",
       "annotationDetected": "检测到标注来源：\n{{format}} 匹配 {{matched}} 张图像，约包含 {{objects}} 个对象。确认后将导入。"
     },
