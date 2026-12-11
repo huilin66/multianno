@@ -35,7 +35,7 @@ import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
   FolderOpen, Plus, Trash2, Info, UploadCloud, History,
-  RotateCcw, Search
+  RotateCcw, Search, Loader2
 } from 'lucide-react';
 
 interface DataPreloadProps {
@@ -1094,13 +1094,11 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
   const renderAnnotationImport = () => (
     <div className="space-y-5">
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs font-bold">{t('dataPreload.annotations.title')}</div>
-          </div>
+      <section className="overflow-hidden rounded-xl border border-border bg-background">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="min-w-0 text-xs font-bold">{t('dataPreload.annotations.title')}</div>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="h-7 shrink-0 text-[10px]"
             onClick={() => void scanAnnotationSources(true)}
@@ -1109,124 +1107,133 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
             <Search className="mr-1.5 size-3.5" />
             {t(annotationDetectionState === 'scanning' ? 'dataPreload.annotations.scanning' : 'dataPreload.annotations.rescan')}
           </Button>
-        </div>
+        </header>
 
-        {workspaceHasJson && !isCheckingWorkspace && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
-            <div className="font-semibold">{t('dataPreload.annotations.existingWorkspace')}</div>
-            <div className="mt-0.5">{t('dataPreload.annotations.existingWorkspaceHint')}</div>
-          </div>
-        )}
-
-        {annotationDetectionState === 'error' && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
-            {t('dataPreload.annotations.scanFailed')}
-          </div>
-        )}
-
-        {annotationDetectionState === 'done' && annotationCandidates.length === 0 && !workspaceHasJson && (
-          <div className="rounded-lg border border-dashed border-border px-3 py-3 text-[10px] text-muted-foreground">
-            {t('dataPreload.annotations.noneFound')}
-          </div>
-        )}
-
-        {annotationCandidates.length > 0 && (
-          <div className="space-y-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('dataPreload.annotations.detected')}
+        <div className="space-y-3 p-4">
+          {workspaceHasJson && !isCheckingWorkspace && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+              <div className="font-semibold">{t('dataPreload.annotations.existingWorkspace')}</div>
+              <div className="mt-0.5">{t('dataPreload.annotations.existingWorkspaceHint')}</div>
             </div>
-            {annotationCandidates.map((candidate) => {
-              const selected = candidate.source_path === selectedAnnotationPath;
-              return (
-                <button
-                  key={`${candidate.format}:${candidate.source_path}`}
-                  type="button"
-                  onClick={() => setSelectedAnnotationPath(candidate.source_path)}
-                  className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                    selected
-                      ? 'border-primary bg-background shadow-sm'
-                      : 'border-border/60 bg-background/60 hover:border-primary/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold">
-                      <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] text-primary">
-                        {candidate.format.toUpperCase()}
+          )}
+
+          {annotationDetectionState === 'scanning' && (
+            <div className="flex items-center gap-2 text-[10px] text-muted-foreground" role="status">
+              <Loader2 className="size-3.5 animate-spin" />
+              {t('dataPreload.annotations.scanning')}
+            </div>
+          )}
+
+          {annotationDetectionState === 'error' && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+              {t('dataPreload.annotations.scanFailed')}
+            </div>
+          )}
+
+          {annotationDetectionState === 'done' && annotationCandidates.length === 0 && !workspaceHasJson && (
+            <div className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-[10px] text-muted-foreground">
+              <Info className="mt-0.5 size-3.5 shrink-0" />
+              {t('dataPreload.annotations.noneFound')}
+            </div>
+          )}
+
+          {annotationCandidates.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('dataPreload.annotations.detected')}
+              </div>
+              {annotationCandidates.map((candidate) => {
+                const selected = candidate.source_path === selectedAnnotationPath;
+                return (
+                  <button
+                    key={`${candidate.format}:${candidate.source_path}`}
+                    type="button"
+                    onClick={() => setSelectedAnnotationPath(candidate.source_path)}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      selected
+                        ? 'border-primary/50 bg-primary/5'
+                        : 'border-border hover:border-primary/40 hover:bg-muted/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold">
+                        <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] text-primary">
+                          {candidate.format.toUpperCase()}
+                        </span>
+                        <span className="truncate font-mono text-foreground" title={candidate.source_path}>
+                          {candidate.source_path}
+                        </span>
                       </span>
-                      <span className="truncate font-mono" title={candidate.source_path}>
-                        {candidate.source_path}
-                      </span>
-                    </span>
-                    {selected && <span className="shrink-0 text-[9px] font-semibold text-primary">{t('dataPreload.annotations.selected')}</span>}
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
-                    <span>{t('dataPreload.annotations.files', { count: candidate.source_file_count })}</span>
-                    <span>{t('dataPreload.annotations.matched', { count: candidate.matched_count })}</span>
-                    <span>{t('dataPreload.annotations.objects', { count: candidate.shape_count })}</span>
-                  </div>
-                  {candidate.classes_file && (
-                    <div className="mt-1 truncate text-[9px] text-muted-foreground" title={candidate.classes_file}>
-                      {t('dataPreload.annotations.classesFile')}: <span className="font-mono">{candidate.classes_file}</span>
+                      {selected && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                          {t('dataPreload.annotations.selected')}
+                        </span>
+                      )}
                     </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {selectedAnnotationCandidate && (
-          <div className="space-y-3 rounded-lg border border-border/60 bg-background/70 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-semibold">{t('dataPreload.annotations.importTitle')}</div>
-              </div>
-              <Button
-                type="button"
-                variant={annotationImportEnabled ? 'default' : 'outline'}
-                size="sm"
-                className="h-7 text-[10px]"
-                onClick={() => setAnnotationImportEnabled(current => !current)}
-                disabled={isGlobalConfirming}
-              >
-                {t(annotationImportEnabled ? 'dataPreload.annotations.skip' : 'dataPreload.annotations.use')}
-              </Button>
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+                      <span>{t('dataPreload.annotations.filesLabel')}: <span className="tabular-nums">{candidate.source_file_count}</span></span>
+                      <span>{t('dataPreload.annotations.matchedLabel')}: <span className="tabular-nums">{candidate.matched_count}</span></span>
+                      <span>{t('dataPreload.annotations.objectsLabel')}: <span className="tabular-nums">{candidate.shape_count}</span></span>
+                    </div>
+                    {candidate.classes_file && (
+                      <div className="mt-1 truncate text-[9px] text-muted-foreground" title={candidate.classes_file}>
+                        {t('dataPreload.annotations.classesFile')}: <span className="font-mono">{candidate.classes_file}</span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
             </div>
+          )}
+        </div>
+      </section>
 
-            <div className="grid grid-cols-2 items-center gap-3">
-              <Label className="text-[10px] text-muted-foreground">
-                {t('dataPreload.annotations.mergeStrategy')}
-              </Label>
-              <Select
-                value={annotationMergeStrategy}
-                onValueChange={(value) => setAnnotationMergeStrategy(value as AnnotationMergeStrategy)}
-                disabled={!annotationImportEnabled || isGlobalConfirming}
-              >
-                <SelectTrigger className="h-8 text-[10px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {(['append', 'overwrite', 'skip', 'mirror'] as AnnotationMergeStrategy[]).map(strategy => (
-                    <SelectItem key={strategy} value={strategy} className="text-xs">
-                      {t(`dataImport.task.${strategy}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {selectedAnnotationCandidate.format === 'yolo' && !selectedAnnotationCandidate.classes_file && (
-              <div className="text-[9px] text-amber-600 dark:text-amber-300">
-                {t('dataPreload.annotations.noClassesFile')}
-              </div>
-            )}
+      {selectedAnnotationCandidate && (
+        <section className="space-y-3 rounded-xl border border-border bg-background p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold">{t('dataPreload.annotations.importTitle')}</div>
+            <Button
+              type="button"
+              variant={annotationImportEnabled ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-[10px]"
+              onClick={() => setAnnotationImportEnabled(current => !current)}
+              disabled={isGlobalConfirming}
+            >
+              {t(annotationImportEnabled ? 'dataPreload.annotations.skip' : 'dataPreload.annotations.use')}
+            </Button>
           </div>
-        )}
-      </div>
+
+          <div className="flex items-center gap-3">
+            <Label className="w-24 shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              {t('dataPreload.annotations.mergeStrategy')}
+            </Label>
+            <Select
+              value={annotationMergeStrategy}
+              onValueChange={(value) => setAnnotationMergeStrategy(value as AnnotationMergeStrategy)}
+              disabled={!annotationImportEnabled || isGlobalConfirming}
+            >
+              <SelectTrigger className="h-8 flex-1 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(['append', 'overwrite', 'skip', 'mirror'] as AnnotationMergeStrategy[]).map(strategy => (
+                  <SelectItem key={strategy} value={strategy} className="text-xs">
+                    {t(`dataImport.task.${strategy}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedAnnotationCandidate.format === 'yolo' && !selectedAnnotationCandidate.classes_file && (
+            <div className="text-[9px] text-amber-600 dark:text-amber-300">
+              {t('dataPreload.annotations.noClassesFile')}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 
-  // ==========================================
-  // 渲染
-  // ==========================================
   const renderStepContent = () => {
     switch (activeStep) {
       case 'folders':
