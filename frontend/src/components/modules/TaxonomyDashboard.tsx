@@ -1879,13 +1879,27 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     }))
   ), [attributeValueDistributionRows]);
 
+  const attributeDefaultValue = normalizeAttributeValue(activeAttribute?.defaultValue);
+  const rawSelectedAttributeValue = normalizeAttributeValue(selectedAttributeValue);
+  const attributeValueExists = rawSelectedAttributeValue
+    ? attributeValueStems[rawSelectedAttributeValue] !== undefined
+      || attributeValueOptions.some((option) => option.value === rawSelectedAttributeValue)
+    : false;
+  const attributeFallbackValue = attributeDefaultValue && attributeValueOptions.some((option) => option.value === attributeDefaultValue)
+    ? attributeDefaultValue
+    : attributeValueOptions[0]?.value ?? null;
+  // One canonical value drives the value selector, the scene filter and the
+  // preview. When the persisted state is empty (or stale), fall back to the
+  // value the selector displays instead of filtering by null.
+  const selectedAttributeValueKey = attributeValueExists ? rawSelectedAttributeValue : attributeFallbackValue;
+  const attributeSelectValue = selectedAttributeValueKey || undefined;
+
   const attributeSceneStems = useMemo(
     () => {
-      const selectedValue = normalizeAttributeValue(selectedAttributeValue);
-      if (!selectedValue) return [];
-      return attributeValueStems[selectedValue] || [];
+      if (!selectedAttributeValueKey) return [];
+      return attributeValueStems[selectedAttributeValueKey] || [];
     },
-    [attributeValueStems, selectedAttributeValue]
+    [attributeValueStems, selectedAttributeValueKey]
   );
 
   useEffect(() => {
@@ -1929,15 +1943,6 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     });
   }, [activeAttribute, attributeValueOptions, statsStatus]);
 
-  // Use one canonical value for scene filtering, preview loading and the
-  // value-list highlight. This keeps whitespace-only differences from
-  // making the list look unselected while the filter is active.
-  const selectedAttributeValueKey = normalizeAttributeValue(selectedAttributeValue);
-  const attributeDefaultValue = normalizeAttributeValue(activeAttribute?.defaultValue);
-  const attributeSelectValue = selectedAttributeValueKey
-    || (attributeDefaultValue && attributeValueOptions.some((option) => option.value === attributeDefaultValue)
-      ? attributeDefaultValue
-      : attributeValueOptions[0]?.value);
 
   const isClassPreview = activeTab === 'classes' && !!activeClass;
   const isAttributePreview = activeTab === 'attributes' && !!activeAttribute;
