@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { COLOR_MAPS } from '../../config/colors';
 import type { ProjectMetaContract } from '../../config/contract';
+import { normalizeProjectMeta } from '../../config/contract';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { useStore } from '../../store/useStore';
 
@@ -320,12 +321,12 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
     );
   }
 
-  const meta: ProjectMetaContract = generateProjectMetaConfig(useStore.getState());
+  const meta: ProjectMetaContract = normalizeProjectMeta(generateProjectMetaConfig(useStore.getState()));
   const metaWorkspacePath = meta.workspacePath || workspacePath || '';
   const sceneCount = Object.keys(meta.sceneGroups || {}).length;
 
   const handleExportJSON = () => {
-    const blob = new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(generateProjectMetaConfig(useStore.getState()), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;

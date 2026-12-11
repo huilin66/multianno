@@ -33,8 +33,6 @@ export function CreateProject({ onClose }: { onClose: () => void }) {
           schemaVersion: 3,
           projectName: name,
           workspacePath: '',
-          folders: [],
-          labelFolders: [],
           images: [],
           labels: [],
           views: [],

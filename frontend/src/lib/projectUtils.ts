@@ -1,6 +1,6 @@
 // src/lib/projectUtils.ts
 import { AppState, useStore, Annotation } from '../store/useStore';
-import type { ProjectMetaContract } from '../config/contract';
+import type { ProjectMetaContract, ProjectMetaV3 } from '../config/contract';
 import { getFileContent } from '../api/client';
 
 export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> => {
@@ -23,7 +23,7 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
   });
 };
 
-export function generateProjectMetaConfig(state: AppState): ProjectMetaContract {
+export function generateProjectMetaConfig(state: AppState): ProjectMetaV3 {
   const { folders, views, taxonomyClasses, taxonomyAttributes, sceneGroups, classOrder } = state;
   const mainViewLabelSource = views.find(view => view.isMain)?.labelSource;
   const mainWorkspacePath = mainViewLabelSource && mainViewLabelSource !== 'workspace' && mainViewLabelSource !== 'none'
@@ -77,29 +77,12 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
         schemaVersion: 3,
         projectName: state.projectName || "Untitled Project",
         workspacePath: mainWorkspacePath,
-        labelFolders: state.labelFolders,
         images,
         labels,
         sceneGroups: sceneGroups || {},
         taxonomyClasses: taxonomyClasses || [],
         classOrder: normalizedClassOrder,
         taxonomyAttributes: taxonomyAttributes || [],
-        folders: folders.map((f, i) => ({
-          Id: i + 1,
-          path: f.path,
-          suffix: f.suffix || "",
-          extension: f.extension || 'png',
-          rawProfile: f.rawProfile,
-          "files in sceneGroups": f.metadata?.sceneGroupsLoaded || 0,
-          "files Skipped": f.metadata?.sceneGroupsSkipped || 0,
-          "files total": f.files ? f.files.length : 0,
-          "image meta": {
-            width: f.metadata?.width || 'Unknown',
-            height: f.metadata?.height || 'Unknown',
-            bands: f.metadata?.bands || 'Unknown',
-            "data type": f.metadata?.fileType || 'uint8'
-            }
-        })),
         views: views.map((v, i) => {
           const fIndex = folders.findIndex(f => f.id === v.folderId);
           const rawTransform = (v.transform || {}) as typeof v.transform & { crop?: typeof v.crop };
@@ -110,9 +93,7 @@ export function generateProjectMetaConfig(state: AppState): ProjectMetaContract 
             : null;
           return {
             id: v.isMain ? 'main view' : `aug view ${i}`,
-            "folder id": fIndex >= 0 ? fIndex + 1 : 'Unknown',
             imageId: fIndex >= 0 ? fIndex + 1 : 'Unknown',
-            labelSource: v.labelSource,
             labelSourceIds: labelId ? [labelId] : [],
             editLabelSourceId: labelId,
             bands: v.bands,

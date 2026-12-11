@@ -135,6 +135,38 @@ export function normalizeProjectMeta(raw: any): ProjectMetaContract {
   } as ProjectMetaContract;
 }
 
+export interface ProjectMetaV3 {
+  schemaVersion: number;
+  projectName: string;
+  workspacePath: string;
+  activeWorkspacePath?: string;
+  images: ProjectImageEntry[];
+  labels: ProjectLabelEntry[];
+  sceneGroups?: Record<string, Record<string, string>>;
+  taxonomyClasses?: ProjectMetaContract['taxonomyClasses'];
+  classOrder?: string[];
+  taxonomyAttributes?: ProjectMetaContract['taxonomyAttributes'];
+  views: ProjectViewV3[];
+}
+
+export interface ProjectViewV3 {
+  id: string;
+  imageId: number | string;
+  labelSourceIds: string[];
+  editLabelSourceId: string | null;
+  bands: number[];
+  renderMode: 'rgb' | ColormapNames;
+  isMain: boolean;
+  transform: {
+    scaleX: number;
+    scaleY: number;
+    offsetX: number;
+    offsetY: number;
+  };
+  crop: { t: number; r: number; b: number; l: number };
+  settings?: ProjectMetaContract['views'][number]['settings'];
+}
+
 export interface ProjectMetaContract {
   schemaVersion: number;
   projectName: string;
