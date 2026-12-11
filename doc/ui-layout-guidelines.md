@@ -84,6 +84,7 @@
 | Export Data | `SideNav steps` | 已迁移 |
 | Annotation Comparison（setup） | `SideNav steps` | 已迁移 |
 | Scene Group Manager | `SideNav tree` | 已迁移 |
+| Project Meta | `SideNav steps`（无图标页签） | 已迁移 |
 | Other Annotation | `SideNav tree` | 已迁移 |
 | Annotation Manager | 自定义拖拽树（未迁移到 `SideNav`） | 保留专用交互；宽度 `w-64` 与统一值一致，状态色尚未迁移到 token |
-| Load Project / Project Meta / View Align / Track ID / Local Visualization | 无左栏列表 | 不适用 |
+| Load Project / View Align / Track ID / Local Visualization | 无左栏列表 | 不适用 |

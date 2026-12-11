@@ -874,7 +874,7 @@
   },
   "projectMeta": {
     "labels": {
-      "title": "Label Sources",
+      "title": "Label Folders",
       "path": "Path",
       "format": "Format",
       "access": "Access",
@@ -890,7 +890,9 @@
       "attributes": "Attributes"
     },
     "overview": {
+      "title": "Overview",
       "label": "Project Meta",
+      "projectName": "Project Name",
       "schema": "Schema",
       "workspace": "Workspace",
       "metaFile": "Meta File",
@@ -900,8 +902,8 @@
       "copied": "Path copied",
       "notConfigured": "Not configured",
       "folders": "Folders",
-      "images": "Images",
-      "labels": "Label Sources",
+      "images": "Image Folders",
+      "labels": "Label Folders",
       "views": "Views",
       "scenes": "Scenes",
       "folderDescription": "Image sources and file counts",
@@ -913,7 +915,7 @@
       "goPreload": "Go to Data Preload"
     },
     "folders": {
-      "title": "Images",
+      "title": "Image Folders",
       "id": "ID",
       "suffix": "Suffix",
       "extension": "Extension",

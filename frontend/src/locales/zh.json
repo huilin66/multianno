@@ -895,7 +895,7 @@
   },
   "projectMeta": {
     "labels": {
-      "title": "标注源",
+      "title": "标注文件夹",
       "path": "路径",
       "format": "格式",
       "access": "权限",
@@ -911,7 +911,9 @@
       "attributes": "属性"
     },
     "overview": {
+      "title": "概览",
       "label": "项目元数据",
+      "projectName": "项目名称",
       "schema": "结构版本",
       "workspace": "工作区",
       "metaFile": "配置文件",
@@ -921,8 +923,8 @@
       "copied": "已复制路径",
       "notConfigured": "未配置",
       "folders": "文件夹",
-      "images": "图像",
-      "labels": "标注源",
+      "images": "图像文件夹",
+      "labels": "标注文件夹",
       "views": "视图",
       "scenes": "场景",
       "folderDescription": "图像来源与文件统计",
@@ -934,7 +936,7 @@
       "goPreload": "前往数据预加载"
     },
     "folders": {
-      "title": "图像",
+      "title": "图像文件夹",
       "id": "ID",
       "suffix": "后缀",
       "extension": "扩展名",
