@@ -776,6 +776,7 @@
       "importing": "Importing detected annotations"
     },
     "legend": {
+      "required": "Required",
       "configured": "Configured",
       "current": "Current",
       "pending": "Pending"

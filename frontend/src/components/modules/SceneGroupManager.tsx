@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { getFileContent } from '../../api/client';
 import { useStore } from '../../store/useStore';
+import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
 import { getSecondaryLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
 
 interface SceneGroupManagerProps {
@@ -586,21 +587,26 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar">
-            <Button variant={activeTab === 'overview' ? 'secondary' : 'ghost'} onClick={() => setActiveTab('overview')} className={activeTab === 'overview' ? 'h-10 w-full justify-start bg-blue-50 font-bold text-blue-700 ring-1 ring-blue-200 transition-all dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800' : 'h-10 w-full justify-start font-bold transition-all'}>
-              <LayoutDashboard className="mr-2 h-4 w-4" /> {t('sceneGroupManager.overview')}
-            </Button>
-            <Button variant={activeTab === 'table' ? 'secondary' : 'ghost'} onClick={() => setActiveTab('table')} className={activeTab === 'table' ? 'mt-1 h-10 w-full justify-start bg-blue-50 font-bold text-blue-700 ring-1 ring-blue-200 transition-all dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800' : 'mt-1 h-10 w-full justify-start font-bold transition-all'}>
-              <Table2 className="mr-2 h-4 w-4" /> {t('sceneGroupManager.sceneGroupTable')}
-            </Button>
-
-          </div>
-          <div className="shrink-0 border-t border-neutral-200 p-3 dark:border-neutral-800">
-            <p className="text-[10px] leading-4 text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.description')}</p>
+        <SideNav width="tree">
+          <SideNavList>
+            <SideNavItem
+              label={t('sceneGroupManager.overview')}
+              icon={<LayoutDashboard className="h-4 w-4" />}
+              active={activeTab === 'overview'}
+              onClick={() => setActiveTab('overview')}
+            />
+            <SideNavItem
+              label={t('sceneGroupManager.sceneGroupTable')}
+              icon={<Table2 className="h-4 w-4" />}
+              active={activeTab === 'table'}
+              onClick={() => setActiveTab('table')}
+            />
+          </SideNavList>
+          <div className="shrink-0 border-t border-border p-3">
+            <p className="text-[10px] leading-4 text-muted-foreground">{t('sceneGroupManager.description')}</p>
             <div className="mt-2 flex flex-wrap gap-1.5"><StatusBadge tone="blue">{groupRows.length} {t('sceneGroupManager.groups')}</StatusBadge><StatusBadge>{totalImages} {t('sceneGroupManager.images')}</StatusBadge></div>
           </div>
-        </aside>
+        </SideNav>
 
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
           {activeTab === 'overview' ? (

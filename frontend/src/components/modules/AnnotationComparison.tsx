@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 
 import { useStore, type Annotation } from '../../store/useStore';
+import { SideNav, SideNavFooter, SideNavItem, SideNavList } from '../layout/SideNav';
 import { saveAnnotation, saveProjectMeta } from '../../api/client';
 import { readStemAnnotations } from '../../lib/annotationUtils';
 import { findTopmostAnnotationAtPoint } from '../../lib/annotationHitTest';
@@ -761,44 +762,30 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
           </DialogTitle>
         </header>
         <div className="flex min-h-0 flex-1">
-          <aside className="flex w-[200px] shrink-0 flex-col border-r border-border bg-muted/20">
-            <div className="flex-1 overflow-y-auto p-3">
+          <SideNav>
+            <SideNavList>
               {steps.map((step, index) => {
-                const status = isScanning
-                  ? (step.done ? 'done' : 'pending')
-                  : step.id === setupStep ? 'current' : step.done ? 'done' : 'pending';
+                const active = phase === 'setup' && step.id === setupStep;
+                const done = step.done;
                 return (
-                  <button
+                  <SideNavItem
                     key={step.id}
-                    type="button"
+                    step={index + 1}
+                    label={step.label}
+                    active={active}
                     disabled={isScanning}
-                    onClick={() => { if (phase === 'setup') goToStep(index); }}
-                    className={`mb-0.5 flex w-full items-stretch overflow-hidden rounded-lg text-left transition-all ${
-                      status === 'current' ? 'bg-primary/5' : 'hover:bg-muted'
-                    } disabled:hover:bg-transparent`}
-                  >
-                    <div className={`my-1.5 ml-1 w-1 shrink-0 rounded-full transition-colors ${
-                      status === 'done' ? 'bg-emerald-400'
-                        : status === 'current' ? 'bg-primary'
-                          : step.required ? 'bg-red-400' : 'bg-muted-foreground/25'
-                    }`} />
-                    <div className={`min-w-0 flex-1 truncate px-3 py-2.5 text-xs transition-colors ${
-                      status === 'current' && phase === 'setup' ? 'font-semibold text-primary'
-                        : status === 'done' ? 'font-medium text-foreground'
-                          : 'text-muted-foreground'
-                    }`}>
-                      {index + 1}. {step.label}
-                    </div>
-                  </button>
+                    status={active ? 'current' : done ? 'done' : step.required ? 'required' : 'pending'}
+                    onClick={() => goToStep(index)}
+                  />
                 );
               })}
-            </div>
-            <div className="border-t border-border px-3 py-2 text-[10px] text-muted-foreground">
+            </SideNavList>
+            <SideNavFooter className="text-[10px] text-muted-foreground">
               <span className="tabular-nums">{selectedSources.length}</span> {t('annotationComparison.sourcesCount', 'sources')}
               {' · '}
               <span className="tabular-nums">{stems.length}</span> {t('annotationComparison.scenesCount', 'scenes')}
-            </div>
-          </aside>
+            </SideNavFooter>
+          </SideNav>
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">

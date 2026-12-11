@@ -14,15 +14,15 @@ import {
   saveProjectMeta,
   resolveAttributeConfig,
 } from '../../api/client';
-import { Legend } from '../ui/legend';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { SUPPORTED_TASKS, FORMAT_DETAILS, type TaskType } from '../../config/supportedFormats';
 import { showDialog } from '../../store/useDialogStore';
+import { SideNav, SideNavItem, SideNavLegend, SideNavList } from '../layout/SideNav';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
   Folder, FileText, Image, Check, X,
-  ChevronRight, RotateCcw, FolderSearch, AlertCircle, Tag
+  RotateCcw, FolderSearch, AlertCircle, Tag
 } from 'lucide-react';
 
 interface FieldProps {
@@ -772,46 +772,29 @@ export function DataImport({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex flex-1 min-h-0">
         {/* 左侧导航 */}
-        <div className="w-[200px] shrink-0 border-r border-border bg-muted/20 flex flex-col">
-          <div className="flex-1 overflow-y-auto p-3">
+        <SideNav>
+          <SideNavList>
             {steps.map((step) => {
               const status = getStepStatus(step.id);
               return (
-                <button
+                <SideNavItem
                   key={step.id}
+                  label={step.label}
+                  icon={step.icon}
+                  active={status === 'current'}
+                  status={step.required && status === 'pending' ? 'required' : status}
                   onClick={() => setActiveStep(step.id)}
-                  className={`w-full flex items-stretch text-left transition-all mb-0.5 rounded-lg overflow-hidden ${
-                    status === 'current' ? 'bg-primary/5' : 'hover:bg-muted'
-                  }`}
-                >
-                  <div className={`w-1 shrink-0 rounded-full my-1.5 ml-1 transition-colors ${
-                    status === 'done' ? 'bg-emerald-400' :
-                    status === 'current' ? 'bg-primary' :
-                    step.required && status === 'pending' ? 'bg-red-400' :
-                    'bg-muted-foreground/25'
-                  }`} />
-                  <div className={`flex-1 py-2.5 px-3 min-w-0 text-xs truncate transition-colors ${
-                    status === 'current' ? 'text-primary font-semibold' :
-                    status === 'done' ? 'text-foreground font-medium' :
-                    'text-muted-foreground'
-                  }`}>
-                    <span className="flex items-center gap-2">
-                      {step.icon}
-                      {step.label}
-                    </span>
-                  </div>
-                  {status === 'current' && <ChevronRight className="w-3 h-3 text-primary shrink-0 my-auto mr-2" />}
-                </button>
+                />
               );
             })}
-          </div>
-          <Legend items={[
-            { color: 'bg-red-400', label: t('dataImport.legend.required') },
-            { color: 'bg-emerald-400', label: t('dataImport.legend.configured') },
-            { color: 'bg-primary', label: t('dataImport.legend.current') },
-            { color: 'bg-muted-foreground/25', label: t('dataImport.legend.default') },
+          </SideNavList>
+          <SideNavLegend items={[
+            { status: 'required', label: t('dataImport.legend.required') },
+            { status: 'done', label: t('dataImport.legend.configured') },
+            { status: 'current', label: t('dataImport.legend.current') },
+            { status: 'pending', label: t('dataImport.legend.default') },
           ]} />
-        </div>
+        </SideNav>
 
         {/* 右侧内容 */}
         <div className="flex-1 flex flex-col min-w-0">

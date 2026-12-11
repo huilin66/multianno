@@ -6,6 +6,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { PidAnswerAudit } from './PidAnswerAudit';
+import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
 
 type AnnotationTool = 'cross-view-association';
 
@@ -93,7 +94,7 @@ export function OtherAnnotation({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         ) : (
-          <aside className="relative flex h-full w-64 flex-col border-r border-border bg-muted/20">
+          <SideNav width="tree" className="relative">
             <button
               type="button"
               onClick={() => setSidebarCollapsed(true)}
@@ -104,20 +105,14 @@ export function OtherAnnotation({ onClose }: { onClose: () => void }) {
               <ChevronLeft className="size-4" />
             </button>
 
-            <div className="flex-1 p-2">
-              <button
-                type="button"
+            <SideNavList className="p-2 pt-10">
+              <SideNavItem
+                label={t('otherAnnotation.crossViewObjectAssociation')}
+                active={activeTool === CROSS_VIEW_TOOL}
                 onClick={() => setActiveTool(CROSS_VIEW_TOOL)}
-                className={`flex w-full items-center rounded-md px-3 py-2 pr-10 text-left text-xs transition-colors ${
-                  activeTool === CROSS_VIEW_TOOL
-                    ? 'bg-primary/10 font-semibold text-primary'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <span className="leading-4">{t('otherAnnotation.crossViewObjectAssociation')}</span>
-              </button>
-            </div>
-          </aside>
+              />
+            </SideNavList>
+          </SideNav>
         )}
       </div>
 

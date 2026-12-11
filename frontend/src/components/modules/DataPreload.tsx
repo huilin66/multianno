@@ -7,11 +7,12 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Alert } from '../ui/alert';
-import { Legend } from '../ui/legend';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { COLOR_MAPS, BAND_COLORS, BAND_UNSELECTED_STYLE } from '../../config/colors';
 import { SUPPORTED_IMAGE_EXTENSIONS } from '../../config/supportedFormats';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
+import { SideNav, SideNavFooter, SideNavItem, SideNavLegend, SideNavList } from '../layout/SideNav';
+import { statusText } from '../layout/statusStyles';
 import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import {
@@ -34,7 +35,7 @@ import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
   FolderOpen, Plus, Trash2, Info, UploadCloud, History,
-  ChevronRight, RotateCcw, Search
+  RotateCcw, Search
 } from 'lucide-react';
 
 interface DataPreloadProps {
@@ -1328,9 +1329,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                         {t('dataPreload.folders.rawProfile')}: {folder.rawProfile.width}×{folder.rawProfile.height} {folder.rawProfile.bit || folder.rawProfile.bitDepth}bit {folder.rawProfile.pattern || folder.rawProfile.bayer}
                       </span>
                     )}
-                    <span className="text-green-600">{t('dataPreload.folders.loaded')}: {folder.metadata.sceneGroupsLoaded ?? 0}</span>
+                    <span className={statusText.success}>{t('dataPreload.folders.loaded')}: {folder.metadata.sceneGroupsLoaded ?? 0}</span>
                     {folder.metadata.sceneGroupsSkipped > 0 && (
-                      <span className="text-destructive">{t('dataPreload.folders.skipped')}: {folder.metadata.sceneGroupsSkipped}</span>
+                      <span className={statusText.error}>{t('dataPreload.folders.skipped')}: {folder.metadata.sceneGroupsSkipped}</span>
                     )}
                   </div>
                 </div>
@@ -1417,9 +1418,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                     : <>
                       <span>{t('dataPreload.views.filesLabel')}: {stats.files}</span>
                       <span>{t('dataPreload.views.objectsLabel')}: {stats.objects}</span>
-                      <span className="text-green-600">{t('dataPreload.views.matchedLabel')}: {stats.matched}/{stems.length}</span>
+                      <span className={statusText.success}>{t('dataPreload.views.matchedLabel')}: {stats.matched}/{stems.length}</span>
                       {stats.unreadable > 0 && (
-                        <span className="text-destructive">{t('dataPreload.views.unreadableLabel')}: {stats.unreadable}</span>
+                        <span className={statusText.error}>{t('dataPreload.views.unreadableLabel')}: {stats.unreadable}</span>
                       )}
                     </>}
                   </span>
@@ -1619,29 +1620,22 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex flex-1 min-h-0">
-        <div className="w-[200px] shrink-0 border-r border-border bg-muted/20 flex flex-col">
-          <div className="flex-1 overflow-y-auto p-3">
+        <SideNav>
+          <SideNavList>
             {steps.map((step) => {
               const status = getStepStatus(step.id);
               return (
-                <button key={step.id} onClick={() => setActiveStep(step.id)}
-                  className={`w-full flex items-stretch text-left transition-all mb-0.5 rounded-lg overflow-hidden ${
-                    status === 'current' ? 'bg-primary/5' : 'hover:bg-muted'
-                  }`}>
-                  <div className={`w-1 shrink-0 rounded-full my-1.5 ml-1 transition-colors ${
-                    status === 'done' ? 'bg-emerald-400' : status === 'current' ? 'bg-primary' : 'bg-muted-foreground/25'
-                  }`} />
-                  <div className={`flex-1 py-2.5 px-3 min-w-0 text-xs truncate transition-colors ${
-                    status === 'current' ? 'text-primary font-semibold' : status === 'done' ? 'text-foreground font-medium' : 'text-muted-foreground'
-                  }`}>
-                    <span className="flex items-center gap-2">{step.label}</span>
-                  </div>
-                  {status === 'current' && <ChevronRight className="w-3 h-3 text-primary shrink-0 my-auto mr-2" />}
-                </button>
+                <SideNavItem
+                  key={step.id}
+                  label={step.label}
+                  active={status === 'current'}
+                  status={step.required && status === 'pending' ? 'required' : status}
+                  onClick={() => setActiveStep(step.id)}
+                />
               );
             })}
-          </div>
-          <div className="border-t border-border px-3 py-2.5 space-y-2">
+          </SideNavList>
+          <SideNavFooter className="space-y-2">
             <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t('dataPreload.summary.title')}
             </div>
@@ -1667,13 +1661,14 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                 </span>
               </div>
             </div>
-          </div>
-          <Legend items={[
-            { color: 'bg-emerald-400', label: t('dataPreload.legend.configured') },
-            { color: 'bg-primary', label: t('dataPreload.legend.current') },
-            { color: 'bg-muted-foreground/25', label: t('dataPreload.legend.pending') },
+          </SideNavFooter>
+          <SideNavLegend items={[
+            { status: 'required', label: t('dataPreload.legend.required') },
+            { status: 'done', label: t('dataPreload.legend.configured') },
+            { status: 'current', label: t('dataPreload.legend.current') },
+            { status: 'pending', label: t('dataPreload.legend.pending') },
           ]} />
-        </div>
+        </SideNav>
 
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">

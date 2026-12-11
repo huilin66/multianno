@@ -776,6 +776,7 @@
       "importing": "正在导入检测到的标注"
     },
     "legend": {
+      "required": "必填",
       "configured": "已配置",
       "current": "当前",
       "pending": "待处理"

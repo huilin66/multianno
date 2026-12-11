@@ -1,12 +1,12 @@
 // src/components/modules/DataExport.tsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useStore } from '../../store/useStore';
+import { SideNav, SideNavItem, SideNavLegend, SideNavList } from '../layout/SideNav';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
-import { Legend } from '../ui/legend';
 import Slider from 'rc-slider';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { getFileContent, exportDataStream, checkDirectoryStatus } from '../../api/client';
@@ -1440,49 +1440,30 @@ useEffect(() => {
       <div className="flex flex-1 min-h-0">
         
         {/* 左侧导航 */}
-        <div className="w-[200px] shrink-0 border-r border-border bg-muted/20 flex flex-col">
-          <div className="flex-1 overflow-y-auto p-3">
+        <SideNav>
+          <SideNavList>
             {visibleSteps.map((step) => {
-              const status = getStepStatus(step.id);
+              const rawStatus = getStepStatus(step.id);
+              const status = rawStatus === 'default' ? 'pending' : rawStatus;
               return (
-                <button
+                <SideNavItem
                   key={step.id}
+                  label={step.label}
+                  icon={step.icon}
+                  active={status === 'current'}
+                  status={step.required && status === 'pending' ? 'required' : status}
                   onClick={() => setActiveStep(step.id)}
-                  className={`w-full flex items-stretch text-left transition-all mb-0.5 rounded-lg overflow-hidden ${
-                    status === 'current' ? 'bg-primary/5' : 'hover:bg-muted'
-                  }`}
-                >
-                  {/* 竖条指示器 */}
-                  <div
-                    className={`w-1 shrink-0 rounded-full my-1.5 ml-1 transition-colors ${
-                      status === 'done'     ? 'bg-emerald-400' :
-                      status === 'current'  ? 'bg-primary' :
-                      step.required && status === 'pending' ? 'bg-red-400' :
-                      'bg-muted-foreground/25'
-                    }`}
-                  />
-                  
-                  {/* 文字 */}
-                  <div className={`flex-1 py-2.5 px-3 min-w-0 text-xs truncate transition-colors ${
-                    status === 'current'  ? 'text-primary font-semibold' :
-                    status === 'done'     ? 'text-foreground font-medium' :
-                    'text-muted-foreground'
-                  }`}>
-                    {step.label}
-                  </div>
-                </button>
+                />
               );
             })}
-          </div>
-
-          {/* 底部图例 */}
-          <Legend items={[
-            { color: 'bg-red-400', label: t('dataExport.legend.required') },
-            { color: 'bg-emerald-400', label: t('dataExport.legend.configured') },
-            { color: 'bg-primary', label: t('dataExport.legend.current') },
-            { color: 'bg-muted-foreground/25', label: t('dataExport.legend.default') },
+          </SideNavList>
+          <SideNavLegend items={[
+            { status: 'required', label: t('dataExport.legend.required') },
+            { status: 'done', label: t('dataExport.legend.configured') },
+            { status: 'current', label: t('dataExport.legend.current') },
+            { status: 'pending', label: t('dataExport.legend.default') },
           ]} />
-        </div>
+        </SideNav>
 
         {/* 右侧内容 */}
         <div className="flex-1 flex flex-col min-w-0">
