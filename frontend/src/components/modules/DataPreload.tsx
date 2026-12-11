@@ -273,6 +273,15 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
   );
   const annotationTargetWorkspace = isWorkspaceCustom ? workspacePath.trim() : defaultWorkspacePath;
 
+  // Both source rows show folder paths; long values are truncated in the trigger.
+  const mainWorkspaceSourcePath = annotationTargetWorkspace || activeWorkspace || '';
+  const truncateSourcePath = (path: string) => (path.length > 70 ? '...' + path.slice(-70) : path);
+  const labelSourceDisplay = (source: string) => {
+    if (source === 'none') return t('dataPreload.views.noLabelSource');
+    if (source === 'workspace') return mainWorkspaceSourcePath || t('dataPreload.workspace.mainWorkspaceSource');
+    return source;
+  };
+
   const originalPaths = useRef<Record<string, string>>({});
   const autoMetaSaveDirRef = useRef('');
   const workspaceCheckIdRef = useRef(0);
@@ -1471,20 +1480,17 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <Label className="text-[10px] font-bold text-muted-foreground uppercase shrink-0">{t('dataPreload.views.sourceFolder')}</Label>
+                      <Label className="w-24 shrink-0 text-[10px] font-bold text-muted-foreground uppercase">{t('dataPreload.views.imageSource')}</Label>
                       <Select value={view.folderId} onValueChange={(val) => {
                         const sf = folders.find(f => f.id === val);
                         const numBands = sf?.metadata?.bands || 3;
                         updateView(view.id, { folderId: val, bands: numBands >= 3 ? [1, 2, 3] : [1], colormap: 'gray' });
                       }}>
-                        <SelectTrigger className="h-8 text-xs flex-1" title={selectedFolder?.path}>
+                        <SelectTrigger className="h-8 flex-1 text-xs" title={selectedFolder?.path}>
                           <SelectValue placeholder={t('dataPreload.views.selectFolder')}>
                             {(() => {
                               const sf = folders.find(f => f.id === view.folderId);
-                              if (!sf) return t('dataPreload.views.selectFolder');
-                              const path = sf.path;
-                              const maxLen = 70;
-                              return path.length > maxLen ? '...' + path.slice(-maxLen) : path;
+                              return sf ? truncateSourcePath(sf.path) : t('dataPreload.views.selectFolder');
                             })()}
                           </SelectValue>
                         </SelectTrigger>
@@ -1496,18 +1502,30 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                       </Select>
                     </div>
 
-                    <label className="flex items-center gap-3 text-xs">
-                      {t('dataPreload.views.labelSource')}
-                      <select className="min-w-0 flex-1 rounded-md border bg-background p-1.5"
+                    <div className="flex items-center gap-3">
+                      <Label className="w-24 shrink-0 text-[10px] font-bold text-muted-foreground uppercase">{t('dataPreload.views.labelSource')}</Label>
+                      <Select
                         value={view.labelSource ?? 'workspace'}
-                        onChange={event => updateView(view.id, { labelSource: event.target.value })}>
-                        <option value="workspace">{t('dataPreload.workspace.mainWorkspaceSource')}</option>
-                        <option value="none">{t('dataPreload.views.noLabelSource')}</option>
-                        {labelFolders
-                          .filter(path => normalizeComparablePath(path) !== normalizeComparablePath(annotationTargetWorkspace || activeWorkspace || ''))
-                          .map(path => <option key={path} value={path}>{path}</option>)}
-                      </select>
-                    </label>
+                        onValueChange={(val) => updateView(view.id, { labelSource: val })}
+                      >
+                        <SelectTrigger className="h-8 flex-1 text-xs" title={labelSourceDisplay(view.labelSource ?? 'workspace')}>
+                          <SelectValue placeholder={t('dataPreload.views.noLabelSource')}>
+                            {truncateSourcePath(labelSourceDisplay(view.labelSource ?? 'workspace'))}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="workspace" className="text-xs" title={mainWorkspaceSourcePath || undefined}>
+                            {mainWorkspaceSourcePath ? truncateSourcePath(mainWorkspaceSourcePath) : t('dataPreload.workspace.mainWorkspaceSource')}
+                          </SelectItem>
+                          <SelectItem value="none" className="text-xs">{t('dataPreload.views.noLabelSource')}</SelectItem>
+                          {labelFolders
+                            .filter(path => normalizeComparablePath(path) !== normalizeComparablePath(mainWorkspaceSourcePath))
+                            .map(path => (
+                              <SelectItem key={path} value={path} className="text-xs" title={path}>{path}</SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
                     {view.folderId && (
                       <div className="space-y-2">

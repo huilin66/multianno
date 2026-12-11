@@ -700,7 +700,7 @@
     "views": {
       "addView": "Add View",
       "emptyHint": "No views configured",
-      "sourceFolder": "Source Folder",
+      "imageSource": "Image Source",
       "labelSource": "Label Source",
       "addLabelFolder": "Add Label Folder",
       "removeLabelFolder": "Remove Label Folder",

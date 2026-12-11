@@ -700,7 +700,7 @@
     "views": {
       "addView": "添加视图",
       "emptyHint": "请配置视图开始使用",
-      "sourceFolder": "源文件夹",
+      "imageSource": "图像来源",
       "labelSource": "标注来源",
       "addLabelFolder": "添加标注文件夹",
       "removeLabelFolder": "移除标注文件夹",
