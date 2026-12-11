@@ -619,6 +619,9 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       addView({
         id: `view-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         folderId: newFolderId,
+        // Auto-created views are bound to both sources: the new image folder
+        // and the project's main workspace (editable label set).
+        labelSource: 'workspace',
         bands: totalBands >= 3 ? [1, 2, 3] : [1],
         isMain: !currentViews.some((view) => view.isMain),
         opacity: 1,
