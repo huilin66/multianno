@@ -474,7 +474,10 @@ export function RightPanel({
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[10px] font-mono text-neutral-500 dark:text-neutral-400 group-hover:border-blue-500/30 transition-colors shadow-sm">
             <span className="text-blue-500 font-bold">{folders?.length || 0}</span>
-            <span className="opacity-60 text-[9px] uppercase tracking-wider">{t('workspace.folders', 'Folders')}</span>
+            <span className="opacity-60 text-[9px] uppercase tracking-wider">{t('workspace.images', 'Images')}</span>
+            <div className="w-[1px] h-2.5 bg-neutral-300 dark:bg-neutral-700 mx-0.5" />
+            <span className="text-amber-500 font-bold">{labelFolders.length}</span>
+            <span className="opacity-60 text-[9px] uppercase tracking-wider">{t('workspace.labels', 'Labels')}</span>
             <div className="w-[1px] h-2.5 bg-neutral-300 dark:bg-neutral-700 mx-0.5" />
             <span className="text-emerald-500 font-bold">{views?.length || 0}</span>
             <span className="opacity-60 text-[9px] uppercase tracking-wider">{t('workspace.views', 'Views')}</span>
@@ -483,15 +486,6 @@ export function RightPanel({
         </div>
       </div>
 
-      {labelFolders.length > 0 && activeWorkspace && (
-        <div className="flex shrink-0 items-center gap-2 border-b px-2.5 py-1 text-[10px]" title={labelFolders.join('\n')}>
-          <span className="shrink-0 font-semibold">{t('dataPreload.workspace.activeWorkspaceSet')}</span>
-          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-primary">{labelFolders.length}</span>
-          <span className="min-w-0 truncate font-mono text-muted-foreground" title={activeWorkspace}>
-            {t('dataPreload.workspace.mainWorkspace')}: {activeWorkspace}
-          </span>
-        </div>
-      )}
       {/* 整个下半部分包裹在一个列容器中，处理全局滚动与占比 */}
       <div className="flex-1 flex flex-col overflow-hidden">
         
