@@ -255,7 +255,10 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
     [labelSourceOptions, selectedLabelId],
   );
 
-  const secondaryLabelPath = activeTab === 'annotations' && activeLabelOption && !activeLabelOption.isMain
+  // The live store only holds the main workspace, and it can still be loading.
+  // Use it when it has data; otherwise read the selected source from disk.
+  const hasLiveMainAnnotations = Boolean(activeLabelOption?.isMain && annotations.length > 0);
+  const secondaryLabelPath = activeTab === 'annotations' && activeLabelOption && !hasLiveMainAnnotations
     ? activeLabelOption.path
     : '';
   const secondaryIndex = useLabelFolderIndex(secondaryLabelPath, effectiveStems);
@@ -802,6 +805,12 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             </div>
           </div>
         </section>
+
+        {!isLoadingLabelStats && selectedAnnotations.length === 0 && (
+          <div className="rounded-lg border border-dashed border-border px-3 py-2.5 text-[11px] text-muted-foreground">
+            {t('projectMeta.annotations.empty')}
+          </div>
+        )}
 
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="rounded-xl border border-border bg-background p-4 shadow-2xs">

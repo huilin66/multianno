@@ -884,6 +884,7 @@
     },
     "annotations": {
       "title": "Annotations",
+      "empty": "No annotations found in this label source.",
       "objects": "Objects",
       "scenes": "Annotated Scenes",
       "classes": "Classes",

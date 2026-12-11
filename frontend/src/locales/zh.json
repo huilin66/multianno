@@ -905,6 +905,7 @@
     },
     "annotations": {
       "title": "标注统计",
+      "empty": "该标注源中没有找到标注。",
       "objects": "对象",
       "scenes": "已标注场景",
       "classes": "类别",
