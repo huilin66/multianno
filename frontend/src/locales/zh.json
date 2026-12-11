@@ -655,7 +655,7 @@
       "folders": "图像文件夹",
       "views": "视图",
       "workspace": "工作空间",
-      "importData": "导入数据",
+      "importAnnotation": "导入标注",
       "project": "项目配置"
     },
     "summary": {

@@ -655,7 +655,7 @@
       "folders": "Image Folders",
       "views": "Views",
       "workspace": "Workspace",
-      "importData": "Import Data",
+      "importAnnotation": "Import Annotation",
       "project": "Project Setup"
     },
     "summary": {

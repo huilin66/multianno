@@ -425,7 +425,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     return isCreatingProject
       ? [
         ...baseSteps,
-        { id: 'import', label: t('dataPreload.steps.importData'), required: false },
+        { id: 'import', label: t('dataPreload.steps.importAnnotation'), required: false },
         { id: 'project', label: t('dataPreload.steps.project'), required: true },
       ]
       : baseSteps;
