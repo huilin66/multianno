@@ -1505,12 +1505,12 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                     <div className="flex items-center gap-3">
                       <Label className="w-24 shrink-0 text-[10px] font-bold text-muted-foreground uppercase">{t('dataPreload.views.labelSource')}</Label>
                       <Select
-                        value={view.labelSource ?? 'workspace'}
+                        value={view.labelSource ?? null}
                         onValueChange={(val) => updateView(view.id, { labelSource: val })}
                       >
-                        <SelectTrigger className="h-8 flex-1 text-xs" title={labelSourceDisplay(view.labelSource ?? 'workspace')}>
-                          <SelectValue placeholder={t('dataPreload.views.noLabelSource')}>
-                            {truncateSourcePath(labelSourceDisplay(view.labelSource ?? 'workspace'))}
+                        <SelectTrigger className="h-8 flex-1 text-xs" title={view.labelSource ? labelSourceDisplay(view.labelSource) : undefined}>
+                          <SelectValue placeholder={t('dataPreload.views.selectLabelSource')}>
+                            {view.labelSource ? truncateSourcePath(labelSourceDisplay(view.labelSource)) : undefined}
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent>

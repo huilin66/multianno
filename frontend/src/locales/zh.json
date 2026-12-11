@@ -719,6 +719,7 @@
       "labelMatched": "匹配 {{matched}}/{{total}} 个场景",
       "labelUnreadable": "{{unreadable}} 个文件无法读取",
       "selectFolder": "选择文件夹",
+      "selectLabelSource": "选择标注来源...",
       "channels": "通道",
       "colormap": "颜色映射",
       "rgbMapping": "RGB 映射",

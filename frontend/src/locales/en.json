@@ -719,6 +719,7 @@
       "labelMatched": "{{matched}}/{{total}} scenes matched",
       "labelUnreadable": "{{unreadable}} unreadable",
       "selectFolder": "Select folder",
+      "selectLabelSource": "Select label source...",
       "channels": "Channels",
       "colormap": "Colormap",
       "rgbMapping": "RGB Mapping",
