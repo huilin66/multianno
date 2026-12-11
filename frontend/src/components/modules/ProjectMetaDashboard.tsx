@@ -35,15 +35,6 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-function Metric({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="rounded-lg border border-border bg-muted/20 px-3 py-2.5">
-      <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 font-mono text-lg font-semibold leading-6 text-foreground">{value}</div>
-    </div>
-  );
-}
-
 function SectionCard({
   icon: Icon,
   title,
@@ -299,12 +290,24 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
         </SectionCard>
 
         <SectionCard icon={Boxes} title={t('projectMeta.annotations.title')} count={annotations.length}>
-          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-            <Metric label={t('projectMeta.annotations.objects')} value={annotations.length} />
-            <Metric label={t('projectMeta.annotations.scenes')} value={`${annotatedScenes} / ${sceneCount}`} />
-            <Metric label={t('projectMeta.annotations.classes')} value={taxonomyClasses.length} />
-            <Metric label={t('projectMeta.annotations.attributes')} value={taxonomyAttributes.length} />
-          </div>
+          <table className="w-full min-w-[520px] border-collapse">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                <Th>{t('projectMeta.annotations.objects')}</Th>
+                <Th>{t('projectMeta.annotations.scenes')}</Th>
+                <Th>{t('projectMeta.annotations.classes')}</Th>
+                <Th>{t('projectMeta.annotations.attributes')}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <Td className="font-mono font-semibold">{annotations.length}</Td>
+                <Td className="font-mono font-semibold">{annotatedScenes} / {sceneCount}</Td>
+                <Td className="font-mono font-semibold">{taxonomyClasses.length}</Td>
+                <Td className="font-mono font-semibold">{taxonomyAttributes.length}</Td>
+              </tr>
+            </tbody>
+          </table>
         </SectionCard>
       </div>
 
