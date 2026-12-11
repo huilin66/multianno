@@ -873,12 +873,23 @@
     }
   },
   "projectMeta": {
+    "labels": {
+      "title": "Labels",
+      "path": "Path",
+      "format": "Format",
+      "access": "Access",
+      "readOnly": "Read only",
+      "editable": "Editable",
+      "empty": "No label folders configured."
+    },
     "overview": {
       "label": "Project Meta",
       "schema": "Schema",
       "workspace": "Workspace",
       "notConfigured": "Not configured",
       "folders": "Folders",
+      "images": "Images",
+      "labels": "Labels",
       "views": "Views",
       "scenes": "Scenes",
       "folderDescription": "Image sources and file counts",
@@ -890,11 +901,12 @@
       "goPreload": "Go to Data Preload"
     },
     "folders": {
-      "title": "Data Folders",
+      "title": "Images",
       "id": "ID",
       "suffix": "Suffix",
       "extension": "Extension",
       "validFiles": "Valid Files",
+      "loaded": "Loaded",
       "skipped": "Skipped",
       "total": "Total",
       "size": "Size",
@@ -903,7 +915,11 @@
       "noFolders": "No folders loaded."
     },
     "views": {
-      "title": "Configured Views",
+      "title": "Views",
+      "view": "View",
+      "image": "Image",
+      "transform": "Transform",
+      "settings": "Settings",
       "baseRef": "Base Reference",
       "folderId": "Folder ID",
       "bands": "Bands",

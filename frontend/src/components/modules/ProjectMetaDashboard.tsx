@@ -1,20 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
-import type { TFunction } from 'i18next';
 import {
-  Boxes,
   Database,
   Download,
   Edit3,
   FolderOpen,
   HardDrive,
+  Images,
   Layers,
-  SlidersHorizontal,
+  Tags,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import { Button } from '../ui/button';
-import { COLOR_MAPS } from '../../config/colors';
 import type { ProjectMetaContract } from '../../config/contract';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { useStore } from '../../store/useStore';
@@ -23,278 +21,97 @@ interface ProjectMetaDashboardProps {
   onClose?: () => void;
 }
 
-type MetaFolder = ProjectMetaContract['images'][number];
+type MetaLabel = ProjectMetaContract['labels'][number];
 type MetaView = ProjectMetaContract['views'][number];
 
-const badgeStyles = {
-  neutral:
-    'border-neutral-200 bg-neutral-100 text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800/70 dark:text-neutral-300',
-  blue:
-    'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300',
-  amber:
-    'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
-  green:
-    'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
-} as const;
+const DEFAULT_CROP = { t: 0, r: 100, b: 100, l: 0 };
 
-function MetaBadge({
-  children,
-  tone = 'neutral',
-  className = '',
-}: {
-  children: ReactNode;
-  tone?: keyof typeof badgeStyles;
-  className?: string;
-}) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-4 ${badgeStyles[tone]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function SummaryMetric({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: number | string;
-  icon: LucideIcon;
-}) {
-  return (
-    <div className="min-w-[88px] rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-neutral-800 dark:bg-neutral-900/70">
-      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        <Icon className="h-3.5 w-3.5" />
-        <span>{label}</span>
-      </div>
-      <div className="mt-0.5 font-mono text-lg font-semibold leading-5 text-neutral-900 dark:text-neutral-100">
-        {value}
-      </div>
+    <div className="min-w-[64px]">
+      <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-0.5 font-mono text-base font-semibold leading-5 text-foreground">{value}</div>
     </div>
   );
 }
 
-function PanelHeading({
+function SectionCard({
   icon: Icon,
   title,
   count,
-  description,
-  iconClassName,
+  children,
 }: {
   icon: LucideIcon;
   title: string;
   count: number;
-  description: string;
-  iconClassName: string;
+  children: ReactNode;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-neutral-800 ${iconClassName}`}>
-          <Icon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">{title}</h3>
-          <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">{description}</p>
-        </div>
-      </div>
-      <MetaBadge tone="neutral" className="shrink-0 px-2 py-1 text-xs">
-        {count}
-      </MetaBadge>
-    </div>
-  );
-}
-
-function InfoRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-start justify-between gap-3 text-xs">
-      <span className="shrink-0 text-neutral-500 dark:text-neutral-400">{label}</span>
-      <span className="min-w-0 text-right font-mono text-neutral-700 dark:text-neutral-300">{children}</span>
-    </div>
-  );
-}
-
-function FolderCard({ folder, t }: { folder: MetaFolder; t: TFunction; key?: string | number }) {
-  const imageMeta = folder.imageMeta;
-
-  return (
-    <article className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 transition-colors hover:border-blue-200 hover:bg-blue-50/30 dark:border-neutral-800 dark:bg-black/20 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/[0.04]">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 font-mono text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-          {String(folder.id).padStart(2, '0')}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100" title={folder.path}>
-            {folder.path}
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            <MetaBadge tone="amber">
-              {t('projectMeta.folders.suffix')}: {folder.suffix || '—'}
-            </MetaBadge>
-            <MetaBadge tone="amber">
-              {t('projectMeta.folders.extension')}: {folder.extension || '—'}
-            </MetaBadge>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.validFiles')}</div>
-          <div className="mt-0.5 font-mono text-base font-semibold text-emerald-600 dark:text-emerald-400">
-            {folder.filesInSceneGroups ?? 0}
-          </div>
-        </div>
-        <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.skipped')}</div>
-          <div className="mt-0.5 font-mono text-base font-semibold text-rose-600 dark:text-rose-400">
-            {folder.filesSkipped ?? 0}
-          </div>
-        </div>
-        <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.total')}</div>
-          <div className="mt-0.5 font-mono text-base font-semibold text-blue-600 dark:text-blue-400">
-            {folder.filesTotal ?? 0}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1.5 rounded-lg border border-neutral-200/80 bg-white/80 px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-900/70">
-        <InfoRow label={t('projectMeta.folders.size')}>
-          {imageMeta?.width ?? 'Unknown'} × {imageMeta?.height ?? 'Unknown'}
-        </InfoRow>
-        <InfoRow label={t('projectMeta.folders.bands')}>{imageMeta?.bands ?? 'Unknown'}</InfoRow>
-        <div className="col-span-3 border-t border-neutral-100 pt-1.5 dark:border-neutral-800">
-          <InfoRow label={t('projectMeta.folders.type')}>
-            <span className="truncate" title={String(imageMeta?.dataType ?? 'uint8')}>
-              {imageMeta?.dataType ?? 'uint8'}
-            </span>
-          </InfoRow>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function ViewSettingsSummary({ view, t }: { view: MetaView; t: TFunction }) {
-  const settings = view.settings || {};
-  const isSingleBand = view.bands.length === 1;
-  const isDefaultRaw =
-    isSingleBand &&
-    !settings.binarize?.enabled &&
-    (!settings.enhancementMode || settings.enhancementMode === 'manual') &&
-    (settings.gamma ?? 1) === 1 &&
-    settings.spatialFilter !== 'sharpen' &&
-    !settings.invert &&
-    (settings.minMax?.[0] ?? 0) === 0 &&
-    (settings.minMax?.[1] ?? 100) === 100;
-
-  return (
-    <div className="mt-3 border-t border-neutral-200/80 pt-3 dark:border-neutral-800">
-      <div className="flex items-start gap-2">
-        <div className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          {isSingleBand ? t('projectMeta.views.enhancements') : t('projectMeta.views.colorAdjust')}
-        </div>
-        <div className="flex min-w-0 flex-wrap justify-end gap-1.5">
-          {isSingleBand ? (
-            <>
-              {settings.binarize?.enabled ? (
-                <MetaBadge tone="amber">{t('projectMeta.views.binarize')}: {settings.binarize.threshold}</MetaBadge>
-              ) : settings.enhancementMode && settings.enhancementMode !== 'manual' ? (
-                <MetaBadge tone="blue">
-                  {settings.enhancementMode === 'he'
-                    ? t('projectMeta.views.globalHE')
-                    : t('projectMeta.views.autoCLAHE')}
-                </MetaBadge>
-              ) : isDefaultRaw ? (
-                <MetaBadge>{t('projectMeta.views.defaultRaw')}</MetaBadge>
-              ) : (
-                <MetaBadge tone="blue">
-                  {t('projectMeta.views.stretch')}: {settings.minMax?.[0] ?? 0}%–{settings.minMax?.[1] ?? 100}%
-                </MetaBadge>
-              )}
-              {(settings.gamma ?? 1) !== 1 && <MetaBadge tone="blue">γ: {settings.gamma?.toFixed(1)}</MetaBadge>}
-              {settings.spatialFilter === 'sharpen' && <MetaBadge tone="green">{t('projectMeta.views.sharpen')}</MetaBadge>}
-              {settings.invert && <MetaBadge tone="neutral">{t('projectMeta.views.invert')}</MetaBadge>}
-            </>
-          ) : (
-            <>
-              <MetaBadge tone="blue">B: {settings.brightness ?? 1}</MetaBadge>
-              <MetaBadge tone="blue">C: {settings.contrast ?? 1}</MetaBadge>
-              <MetaBadge tone="blue">S: {settings.saturation ?? 1}</MetaBadge>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ViewCard({ view, t }: { view: MetaView; t: TFunction; key?: string | number }) {
-  const crop = view.crop || { t: 0, r: 100, b: 100, l: 0 };
-
-  return (
-    <article className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 transition-colors hover:border-blue-200 hover:bg-blue-50/30 dark:border-neutral-800 dark:bg-black/20 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/[0.04]">
-      <div className="flex min-w-0 items-start justify-between gap-3">
+    <section className="overflow-hidden rounded-xl border border-border bg-background">
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${view.isMain ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>
-            {view.isMain ? 'M' : 'A'}
-          </span>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <h4 className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100" title={view.id}>
-                {view.id}
-              </h4>
-              {view.isMain && <MetaBadge tone="blue">{t('projectMeta.views.baseRef')}</MetaBadge>}
-            </div>
-            <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-              {t('projectMeta.views.folderId')}: <span className="font-mono">{view.imageId}</span>
-            </p>
-          </div>
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
+          <h3 className="truncate text-xs font-bold text-foreground">{title}</h3>
         </div>
-        <MetaBadge tone={view.isMain ? 'blue' : 'amber'}>{view.isMain ? 'MAIN' : 'AUX'}</MetaBadge>
-      </div>
-
-      <div className="mt-3 grid gap-x-4 gap-y-2 border-t border-neutral-200/80 pt-3 sm:grid-cols-2 dark:border-neutral-800">
-        <InfoRow label={t('projectMeta.views.bands')}>
-          <span className="inline-flex flex-wrap justify-end gap-1">
-            {view.bands.map((band, index) => (
-              <span key={`${band}-${index}`} className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                {band}
-              </span>
-            ))}
-          </span>
-        </InfoRow>
-        {view.bands.length === 1 && (
-          <InfoRow label={t('projectMeta.views.renderMode')}>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-2.5 w-5 rounded-sm bg-gradient-to-r ${COLOR_MAPS.find((color) => color.name === (view.renderMode || 'gray'))?.css || 'from-black to-white'}`} />
-              <span>{view.renderMode || 'gray'}</span>
-            </span>
-          </InfoRow>
-        )}
-        {!view.isMain && (
-          <>
-            <InfoRow label={t('projectMeta.views.crop')}>
-              {crop.t.toFixed(1)}%, {crop.r.toFixed(1)}%, {crop.b.toFixed(1)}%, {crop.l.toFixed(1)}%
-            </InfoRow>
-            <InfoRow label={t('projectMeta.views.scale')}>
-              {view.transform.scaleX.toFixed(3)}, {view.transform.scaleY.toFixed(3)}
-            </InfoRow>
-            <InfoRow label={t('projectMeta.views.offset')}>
-              {view.transform.offsetX.toFixed(0)}px, {view.transform.offsetY.toFixed(0)}px
-            </InfoRow>
-          </>
-        )}
-      </div>
-
-      <ViewSettingsSummary view={view} t={t} />
-    </article>
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+          {count}
+        </span>
+      </header>
+      <div className="overflow-x-auto">{children}</div>
+    </section>
   );
+}
+
+function Th({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <th className={`whitespace-nowrap px-4 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground ${className}`}>
+      {children}
+    </th>
+  );
+}
+
+function Td({ children, className = '', title }: { children: ReactNode; className?: string; title?: string }) {
+  return (
+    <td className={`px-4 py-2.5 text-[11px] text-foreground ${className}`} title={title}>
+      {children}
+    </td>
+  );
+}
+
+function DefaultText() {
+  return <span className="text-muted-foreground">—</span>;
+}
+
+function formatCrop(crop: MetaView['crop'] | undefined) {
+  const value = crop || DEFAULT_CROP;
+  const isDefault = value.t === 0 && value.r === 100 && value.b === 100 && value.l === 0;
+  return isDefault ? null : `${value.t}%, ${value.r}%, ${value.b}%, ${value.l}%`;
+}
+
+function formatTransform(transform: MetaView['transform'] | undefined) {
+  if (!transform) return null;
+  const isDefault = transform.scaleX === 1 && transform.scaleY === 1 && transform.offsetX === 0 && transform.offsetY === 0;
+  return isDefault ? null : `${transform.scaleX.toFixed(3)}, ${transform.scaleY.toFixed(3)} · ${transform.offsetX}px, ${transform.offsetY}px`;
+}
+
+function ViewSettingsSummary({ view, t }: { view: MetaView; t: (key: string) => string }) {
+  const settings = view.settings || {};
+  const parts: string[] = [];
+  if (settings.binarize?.enabled) parts.push(`${t('projectMeta.views.binarize')}: ${settings.binarize.threshold}`);
+  if (settings.enhancementMode === 'he') parts.push(t('projectMeta.views.globalHE'));
+  if (settings.enhancementMode === 'clahe') parts.push(t('projectMeta.views.autoCLAHE'));
+  if ((settings.minMax?.[0] ?? 0) !== 0 || (settings.minMax?.[1] ?? 100) !== 100) {
+    parts.push(`${t('projectMeta.views.stretch')}: ${settings.minMax?.[0] ?? 0}%–${settings.minMax?.[1] ?? 100}%`);
+  }
+  if ((settings.gamma ?? 1) !== 1) parts.push(`Gamma: ${settings.gamma?.toFixed(1)}`);
+  if (settings.spatialFilter === 'sharpen') parts.push(t('projectMeta.views.sharpen'));
+  if (settings.invert) parts.push(t('projectMeta.views.invert'));
+  if (view.bands.length >= 3 && (settings.brightness !== undefined || settings.contrast !== undefined || settings.saturation !== undefined)) {
+    parts.push(`B: ${settings.brightness ?? 1} C: ${settings.contrast ?? 1} S: ${settings.saturation ?? 1}`);
+  }
+  return parts.length > 0
+    ? <span className="text-muted-foreground">{parts.join(' · ')}</span>
+    : <DefaultText />;
 }
 
 export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}) {
@@ -304,12 +121,12 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
 
   if (!folders || folders.length === 0) {
     return (
-      <div className="flex h-full min-h-[400px] flex-col items-center justify-center gap-4 bg-neutral-50 px-6 text-center text-neutral-500 dark:bg-neutral-950 dark:text-neutral-400">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-500/10">
-          <Database className="h-7 w-7 text-blue-500/70" />
+      <div className="flex h-full min-h-[400px] flex-col items-center justify-center gap-4 bg-background px-6 text-center text-muted-foreground">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
+          <Database className="h-7 w-7 text-muted-foreground/70" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{t('projectMeta.empty.title')}</h2>
+          <h2 className="text-lg font-semibold text-foreground">{t('projectMeta.empty.title')}</h2>
           <p className="mt-1 text-sm">{t('projectMeta.empty.desc')}</p>
         </div>
         <Button onClick={() => setActiveModule('preload')} size="sm">
@@ -323,6 +140,7 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
   const meta: ProjectMetaContract = generateProjectMetaConfig(useStore.getState());
   const metaWorkspacePath = meta.workspacePath || workspacePath || '';
   const sceneCount = Object.keys(meta.sceneGroups || {}).length;
+  const imagePathById = new Map(meta.images.map((image) => [String(image.id), image.path]));
 
   const handleExportJSON = () => {
     const blob = new Blob([JSON.stringify(generateProjectMetaConfig(useStore.getState()), null, 2)], { type: 'application/json' });
@@ -335,87 +153,159 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
-      <header className="shrink-0 border-b border-neutral-200 bg-white/90 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-900/90">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <header className="shrink-0 border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <MetaBadge tone="blue">{t('projectMeta.overview.label')}</MetaBadge>
-              <MetaBadge>{t('projectMeta.overview.schema')} v{meta.schemaVersion}</MetaBadge>
+            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span>{t('projectMeta.overview.label')}</span>
+              <span className="rounded bg-muted px-1.5 py-0.5 font-mono normal-case tracking-normal">
+                {t('projectMeta.overview.schema')} v{meta.schemaVersion}
+              </span>
             </div>
-            <h2 className="mt-2 truncate text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100" title={meta.projectName}>
+            <h2 className="mt-1.5 truncate text-xl font-semibold tracking-tight text-foreground" title={meta.projectName}>
               {meta.projectName}
             </h2>
-            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-              <HardDrive className="h-3.5 w-3.5 shrink-0" />
-              <span className="shrink-0 font-medium">{t('projectMeta.overview.workspace')}:</span>
+            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+              <HardDrive className="size-3.5 shrink-0" />
+              <span className="shrink-0">{t('projectMeta.overview.workspace')}:</span>
               <span className="min-w-0 truncate font-mono" title={metaWorkspacePath || t('projectMeta.overview.notConfigured')}>
                 {metaWorkspacePath || t('projectMeta.overview.notConfigured')}
               </span>
             </div>
           </div>
 
-          <div className="grid shrink-0 grid-cols-3 gap-2">
-            <SummaryMetric icon={FolderOpen} label={t('projectMeta.overview.folders')} value={meta.images.length} />
-            <SummaryMetric icon={Layers} label={t('projectMeta.overview.views')} value={meta.views.length} />
-            <SummaryMetric icon={Boxes} label={t('projectMeta.overview.scenes')} value={sceneCount} />
+          <div className="flex shrink-0 items-start gap-5">
+            <Stat label={t('projectMeta.overview.images')} value={meta.images.length} />
+            <Stat label={t('projectMeta.overview.labels')} value={meta.labels.length} />
+            <Stat label={t('projectMeta.overview.views')} value={meta.views.length} />
+            <Stat label={t('projectMeta.overview.scenes')} value={sceneCount} />
           </div>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-        <div className="grid gap-4 p-4 xl:grid-cols-2">
-          <section className="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
-            <PanelHeading
-              icon={FolderOpen}
-              iconClassName="text-amber-600 dark:text-amber-300"
-              title={t('projectMeta.folders.title')}
-              description={t('projectMeta.overview.folderDescription')}
-              count={meta.images.length}
-            />
-            <div className="space-y-3 p-3.5">
-              {meta.images.map((folder) => <FolderCard key={folder.id} folder={folder} t={t} />)}
-              {meta.images.length === 0 && <div className="py-8 text-center text-sm text-neutral-500">{t('projectMeta.folders.noFolders')}</div>}
-            </div>
-          </section>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 custom-scrollbar">
+        <SectionCard icon={Images} title={t('projectMeta.folders.title')} count={meta.images.length}>
+          {meta.images.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">{t('projectMeta.folders.noFolders')}</div>
+          ) : (
+            <table className="w-full min-w-[720px] border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <Th className="w-[42%]">{t('projectMeta.labels.path')}</Th>
+                  <Th>{t('projectMeta.folders.size')}</Th>
+                  <Th>{t('projectMeta.folders.bands')}</Th>
+                  <Th>{t('projectMeta.folders.type')}</Th>
+                  <Th>{t('projectMeta.folders.loaded')}</Th>
+                  <Th>{t('projectMeta.folders.skipped')}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {meta.images.map((image) => (
+                  <tr key={image.id} className="border-b border-border/60 last:border-0">
+                    <Td className="max-w-0 truncate font-mono" title={image.path}>{image.path}</Td>
+                    <Td className="whitespace-nowrap font-mono">{image.imageMeta?.width ?? '—'} × {image.imageMeta?.height ?? '—'}</Td>
+                    <Td className="font-mono">{image.imageMeta?.bands ?? '—'}</Td>
+                    <Td className="font-mono">{image.imageMeta?.dataType ?? '—'}</Td>
+                    <Td className="font-mono text-emerald-600 dark:text-emerald-400">{image.filesInSceneGroups ?? 0}</Td>
+                    <Td className={`font-mono ${(image.filesSkipped ?? 0) > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{image.filesSkipped ?? 0}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </SectionCard>
 
-          <section className="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
-            <PanelHeading
-              icon={Layers}
-              iconClassName="text-blue-600 dark:text-blue-300"
-              title={t('projectMeta.views.title')}
-              description={t('projectMeta.overview.viewDescription')}
-              count={meta.views.length}
-            />
-            <div className="space-y-3 p-3.5">
-              {meta.views.map((view) => <ViewCard key={view.id} view={view} t={t} />)}
-              {meta.views.length === 0 && <div className="py-8 text-center text-sm text-neutral-500">{t('projectMeta.views.noViews')}</div>}
-            </div>
-          </section>
-        </div>
+        <SectionCard icon={Tags} title={t('projectMeta.labels.title')} count={meta.labels.length}>
+          {meta.labels.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">{t('projectMeta.labels.empty')}</div>
+          ) : (
+            <table className="w-full min-w-[640px] border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <Th className="w-[64%]">{t('projectMeta.labels.path')}</Th>
+                  <Th>{t('projectMeta.labels.format')}</Th>
+                  <Th>{t('projectMeta.labels.access')}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {meta.labels.map((label: MetaLabel) => (
+                  <tr key={label.id} className="border-b border-border/60 last:border-0">
+                    <Td className="max-w-0 truncate font-mono" title={label.path}>{label.path}</Td>
+                    <Td className="font-mono">{label.format || '—'}</Td>
+                    <Td className={label.readOnly ? 'text-muted-foreground' : 'text-primary'}>
+                      {label.readOnly ? t('projectMeta.labels.readOnly') : t('projectMeta.labels.editable')}
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </SectionCard>
+
+        <SectionCard icon={Layers} title={t('projectMeta.views.title')} count={meta.views.length}>
+          {meta.views.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">{t('projectMeta.views.noViews')}</div>
+          ) : (
+            <table className="w-full min-w-[860px] border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <Th>{t('projectMeta.views.view')}</Th>
+                  <Th className="w-[30%]">{t('projectMeta.views.image')}</Th>
+                  <Th>{t('projectMeta.views.bands')}</Th>
+                  <Th>{t('projectMeta.views.renderMode')}</Th>
+                  <Th>{t('projectMeta.views.crop')}</Th>
+                  <Th>{t('projectMeta.views.transform')}</Th>
+                  <Th className="w-[22%]">{t('projectMeta.views.settings')}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {meta.views.map((view) => {
+                  const crop = formatCrop(view.crop);
+                  const transform = formatTransform(view.transform);
+                  const imagePath = imagePathById.get(String(view.imageId));
+                  return (
+                    <tr key={view.id} className="border-b border-border/60 last:border-0">
+                      <Td className="whitespace-nowrap font-medium">
+                        <span className="flex items-center gap-1.5">
+                          {view.id}
+                          {view.isMain
+                            ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">{t('projectMeta.views.baseRef')}</span>
+                            : null}
+                        </span>
+                      </Td>
+                      <Td className="max-w-0 truncate font-mono text-muted-foreground" title={imagePath}>{imagePath || `#${view.imageId}`}</Td>
+                      <Td className="whitespace-nowrap font-mono">{view.bands.join(', ')}</Td>
+                      <Td className="font-mono">{view.renderMode || 'gray'}</Td>
+                      <Td className="whitespace-nowrap font-mono text-muted-foreground">{crop || <DefaultText />}</Td>
+                      <Td className="whitespace-nowrap font-mono text-muted-foreground">{transform || <DefaultText />}</Td>
+                      <Td><ViewSettingsSummary view={view} t={t} /></Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </SectionCard>
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-          <Database className="h-3.5 w-3.5" />
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
+        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <Database className="size-3.5" />
           <span>{t('projectMeta.bottom.liveState')}</span>
-          <span className="text-neutral-300 dark:text-neutral-700">•</span>
+          <span className="text-border">•</span>
           <span className="font-mono">v{meta.schemaVersion}</span>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={handleExportJSON} variant="outline" size="sm" className="border-primary/40 text-primary hover:bg-primary/10">
+          <Button onClick={handleExportJSON} variant="outline" size="sm">
             <Download className="mr-1.5 h-3.5 w-3.5" />
             {t('projectMeta.bottom.downloadJson')}
           </Button>
-          <Button onClick={() => setActiveModule('preload')} variant="outline" size="sm" className="border-amber-500/40 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10">
+          <Button onClick={() => setActiveModule('preload')} variant="outline" size="sm">
             <Edit3 className="mr-1.5 h-3.5 w-3.5" />
             {t('common.edit')}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => (onClose ? onClose() : setActiveModule('workspace'))}
-          >
+          <Button type="button" size="sm" onClick={() => (onClose ? onClose() : setActiveModule('workspace'))}>
             {t('common.confirm')}
           </Button>
         </div>

@@ -894,12 +894,23 @@
     "home": "根目录"
   },
   "projectMeta": {
+    "labels": {
+      "title": "标注",
+      "path": "路径",
+      "format": "格式",
+      "access": "权限",
+      "readOnly": "只读",
+      "editable": "可编辑",
+      "empty": "未配置标注文件夹。"
+    },
     "overview": {
       "label": "项目元数据",
       "schema": "结构版本",
       "workspace": "工作区",
       "notConfigured": "未配置",
       "folders": "文件夹",
+      "images": "图像",
+      "labels": "标注",
       "views": "视图",
       "scenes": "场景",
       "folderDescription": "图像来源与文件统计",
@@ -911,11 +922,12 @@
       "goPreload": "前往数据预加载"
     },
     "folders": {
-      "title": "数据源文件夹",
+      "title": "图像",
       "id": "ID",
       "suffix": "后缀",
       "extension": "扩展名",
       "validFiles": "有效文件",
+      "loaded": "已加载",
       "skipped": "跳过",
       "total": "总计",
       "size": "尺寸",
@@ -924,7 +936,11 @@
       "noFolders": "当前未加载任何文件夹。"
     },
     "views": {
-      "title": "已配置视图",
+      "title": "视图",
+      "view": "视图",
+      "image": "图像",
+      "transform": "变换",
+      "settings": "显示设置",
       "baseRef": "基准视图",
       "folderId": "文件夹 ID",
       "bands": "波段",
