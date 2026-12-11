@@ -1392,7 +1392,7 @@ export default function App() {
       >
         <DialogContent className="max-w-4xl sm:max-w-4xl h-[90vh] flex flex-col p-0 border-border">
           <DialogHeader className="p-4 border-b border-border shrink-0">
-            <DialogTitle>{t('menu.dataPreload')}</DialogTitle>
+            <DialogTitle>{t(isCreatingProject ? 'menu.createProject' : 'menu.dataPreload')}</DialogTitle>
           </DialogHeader>
           <div className="flex-grow overflow-hidden relative">
             <DataPreload onClose={handleClosePreload} isCreatingProject={isCreatingProject} />
