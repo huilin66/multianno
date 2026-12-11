@@ -1349,18 +1349,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       case 'labels':
         return (
           <div className="space-y-5">
-            {labelFolders.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/20 p-3 text-xs">
-                <span className="font-semibold">{t('dataPreload.workspace.activeWorkspaceSet')}</span>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-primary">
-                  {labelFolders.length} {t('dataPreload.workspace.folders')}
-                </span>
-                <span className="text-muted-foreground">{t('dataPreload.workspace.mainWorkspace')}:</span>
-                <span className="min-w-0 truncate font-mono" title={activeWorkspace || defaultWorkspacePath}>
-                  {activeWorkspace || defaultWorkspacePath || t('dataPreload.workspace.notSet')}
-                </span>
-              </div>
-            )}
             {recentLabelFolders.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3">
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
