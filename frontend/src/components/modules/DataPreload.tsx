@@ -1077,12 +1077,12 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-border">
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="flex items-start gap-3 border-t border-border">
+          <span className="shrink-0 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {t('dataPreload.project.metaFile')}
           </span>
           <span
-            className={`min-w-0 break-all text-right font-mono text-[11px] ${finalProjectMetaPath ? 'text-foreground' : 'text-muted-foreground'}`}
+            className={`min-w-0 flex-1 break-all font-mono text-[11px] leading-4 ${finalProjectMetaPath ? 'text-foreground' : 'text-muted-foreground'}`}
             title={finalProjectMetaPath || undefined}
           >
             {finalProjectMetaPath || t('dataPreload.project.metaPathNotReady')}
