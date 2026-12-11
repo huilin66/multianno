@@ -566,6 +566,8 @@ export const useStore = create<AppState>()(
         const normalizedLabelFolders = uniqueWorkspacePaths([
           ...loadedLabelFolders,
           ...viewLabelFolders,
+          // The Main Workspace is itself a label set and must be selectable.
+          ...(meta.workspacePath ? [meta.workspacePath] : []),
         ]);
 
         set({

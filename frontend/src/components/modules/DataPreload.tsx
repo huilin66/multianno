@@ -12,6 +12,7 @@ import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { COLOR_MAPS, BAND_COLORS, BAND_UNSELECTED_STYLE } from '../../config/colors';
 import { SUPPORTED_IMAGE_EXTENSIONS } from '../../config/supportedFormats';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
+import { saveDirtyAnnotations } from '../../lib/annotationSaveService';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import {
   RECENT_PROJECTS_KEY,
@@ -33,7 +34,7 @@ import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
   FolderOpen, Plus, Trash2, Info, UploadCloud, History,
-  ChevronRight, RotateCcw, Search
+  ChevronRight, RotateCcw, Search, Circle, CircleDot
 } from 'lucide-react';
 
 interface DataPreloadProps {
@@ -114,7 +115,8 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       views: previousPath
         ? state.views.map(view => view.labelSource === previousPath ? { ...view, labelSource: path } : view)
         : state.views,
-      ...(isMainWorkspace ? { workspacePath: path } : {}),
+      // The first label folder becomes the writable Main Workspace.
+      ...(isMainWorkspace || !state.workspacePath ? { workspacePath: path } : {}),
     });
     const history = [path, ...recentLabelFolders.filter(folder => !samePath(folder))].slice(0, 5);
     setRecentLabelFolders(history);
@@ -125,6 +127,37 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     }
     setLabelFolderPath('');
     return true;
+  };
+
+  const setMainWorkspace = async (path: string) => {
+    const state = useStore.getState();
+    const targetKey = normalizeComparablePath(path);
+    if (state.workspacePath && normalizeComparablePath(state.workspacePath) === targetKey) return;
+    // Pending edits belong to the current workspace; flush them before the
+    // writable target changes so they are never written to the new folder.
+    if (state.isAnnotationDirty || (state.dirtyAnnotationStems?.length ?? 0) > 0) {
+      try {
+        await saveDirtyAnnotations();
+      } catch (error: any) {
+        await showDialog({
+          type: 'danger',
+          title: t('dataPreload.workspace.activateFailed'),
+          description: error?.message || String(error),
+        });
+        return;
+      }
+    }
+    const latest = useStore.getState();
+    useStore.setState({
+      workspacePath: path,
+      // Views that referenced this folder as a read-only label set now edit it.
+      views: latest.views.map(view => (
+        view.labelSource && view.labelSource !== 'workspace' && view.labelSource !== 'none'
+        && normalizeComparablePath(view.labelSource) === targetKey
+          ? { ...view, labelSource: 'workspace' }
+          : view
+      )),
+    });
   };
   const [placeholders, setPlaceholders] = useState<{ id: string; path: string; suffix: string }[]>([]);
   const [explorerOpen, setExplorerOpen] = useState(false);
@@ -137,10 +170,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
   const [workspacePath, setWorkspacePath] = useState('');
   const [isWorkspaceCustom, setIsWorkspaceCustom] = useState(false);
-  const [workspaceExplorerOpen, setWorkspaceExplorerOpen] = useState(false);
-  const [isWorkspaceConfirming, setIsWorkspaceConfirming] = useState(false);
   const [workspaceHasJson, setWorkspaceHasJson] = useState(false);
-  const [isWorkspaceLocked, setIsWorkspaceLocked] = useState(false);
   const [isCheckingWorkspace, setIsCheckingWorkspace] = useState(false);
   const [workspacePathNeedsCheck, setWorkspacePathNeedsCheck] = useState(true);
   const [isLoadingWorkspaceAnnotations, setIsLoadingWorkspaceAnnotations] = useState(false);
@@ -239,7 +269,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
     if (!normalizedPath) {
       setWorkspaceHasJson(false);
-      if (lockIfFound) setIsWorkspaceLocked(false);
       return false;
     }
 
@@ -250,12 +279,10 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
 
       const hasJson = Boolean(data?.hasJson);
       setWorkspaceHasJson(hasJson);
-      if (lockIfFound) setIsWorkspaceLocked(hasJson);
       return hasJson;
     } catch {
       if (checkId !== workspaceCheckIdRef.current) return false;
       setWorkspaceHasJson(false);
-      if (lockIfFound) setIsWorkspaceLocked(false);
       return false;
     } finally {
       if (checkId === workspaceCheckIdRef.current) setIsCheckingWorkspace(false);
@@ -329,7 +356,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       setWorkspacePath('');
       setIsWorkspaceCustom(false);
       setWorkspaceHasJson(false);
-      setIsWorkspaceLocked(false);
       setWorkspacePathNeedsCheck(false);
     }
   }, [checkWorkspaceForJson, defaultWorkspacePath, isCreatingProject, workspaceStorePath]);
@@ -380,7 +406,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
     { id: 'folders', label: t('dataPreload.steps.folders'), required: true },
     { id: 'labels', label: t('dataPreload.steps.labels'), required: false },
     { id: 'views', label: t('dataPreload.steps.views'), required: true },
-    { id: 'workspace', label: t('dataPreload.steps.workspace'), required: true },
     ];
     return isCreatingProject
       ? [
@@ -397,9 +422,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       case 'folders': return folders.length > 0 ? 'done' : 'pending';
       case 'labels': return labelFolders.length ? 'done' : 'pending';
       case 'views': return views.length > 0 ? 'done' : 'pending';
-      case 'workspace': return labelFolders.length > 0
-        ? (activeWorkspace ? 'done' : 'pending')
-        : (workspaceHasJson || isWorkspaceCustom || !!defaultWorkspacePath ? 'done' : 'pending');
       case 'import': return annotationDetectionState === 'done' ? 'done' : 'pending';
       case 'project': return finalProjectMetaPath ? 'done' : 'pending';
       default: return 'pending';
@@ -685,40 +707,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
       setIsConfirming(false);
       setProgressStage('idle');
     }
-  };
-
-  // ==========================================
-  // Workspace 操作
-  // ==========================================
-  const handleWorkspaceConfirm = async () => {
-    const finalPath = isWorkspaceCustom ? workspacePath.trim() : defaultWorkspacePath;
-    if (!finalPath) return;
-    setIsWorkspaceConfirming(true);
-    setWorkspacePathNeedsCheck(true);
-    setWorkspaceStorePath(finalPath);
-    await checkWorkspaceForJson(finalPath, false);
-    setWorkspacePathNeedsCheck(false);
-    setIsWorkspaceConfirming(false);
-  };
-
-  const handleWorkspaceReset = () => {
-    setWorkspacePath(defaultWorkspacePath);
-    setIsWorkspaceCustom(false);
-    setIsWorkspaceLocked(false);
-    setWorkspacePathNeedsCheck(true);
-    void checkWorkspaceForJson(defaultWorkspacePath, false).finally(() => setWorkspacePathNeedsCheck(false));
-  };
-
-  const handleWorkspaceSelectConfirm = (paths: string[]) => {
-    if (paths.length > 0) {
-      const selectedPath = paths[0];
-      setWorkspacePath(selectedPath);
-      setIsWorkspaceCustom(normalizeComparablePath(selectedPath) !== normalizeComparablePath(defaultWorkspacePath));
-      setIsWorkspaceLocked(false);
-      setWorkspacePathNeedsCheck(true);
-      void checkWorkspaceForJson(selectedPath, false).finally(() => setWorkspacePathNeedsCheck(false));
-    }
-    setWorkspaceExplorerOpen(false);
   };
 
   // ==========================================
@@ -1400,8 +1388,19 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               const stats = labelStats[path];
               const isMainWorkspace = normalizeComparablePath(path) === normalizeComparablePath(activeWorkspace || '');
               return (
-              <div key={path} className="space-y-2 rounded-lg border bg-muted/20 p-4">
+              <div key={path} className={`space-y-2 rounded-lg border p-4 transition-colors ${isMainWorkspace ? 'border-primary/40 bg-primary/5' : 'bg-muted/20'}`}>
                 <div className="flex items-center gap-2">
+                <button type="button" onClick={() => void setMainWorkspace(path)} disabled={isMainWorkspace}
+                  aria-pressed={isMainWorkspace}
+                  aria-label={t('dataPreload.workspace.mainWorkspace')}
+                  title={t('dataPreload.workspace.mainWorkspace')}
+                  className={`flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
+                    isMainWorkspace
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border text-muted-foreground hover:border-primary hover:text-primary'
+                  }`}>
+                  {isMainWorkspace ? <CircleDot className="size-4" /> : <Circle className="size-4" />}
+                </button>
                 <div className="relative min-w-0 flex-1">
                   <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs" disabled={isMainWorkspace}
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
@@ -1607,78 +1606,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
           </div>
         );
 
-      case 'workspace':
-        return (
-          <div className="space-y-5">
-            {labelFolders.length > 0 ? (
-              <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-                <div className="text-xs text-muted-foreground">{t('dataPreload.workspace.labelFolderDescription')}</div>
-                <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs">
-                  <span className="shrink-0 font-semibold">{t('dataPreload.workspace.mainWorkspace')}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono" title={activeWorkspace || defaultWorkspacePath || undefined}>
-                    {activeWorkspace || defaultWorkspacePath || t('dataPreload.workspace.noActiveLabelFolder')}
-                  </span>
-                </div>
-                <div className="space-y-1 text-[11px] text-muted-foreground">
-                  <div>{t('dataPreload.workspace.activeWorkspaceSet')}: {labelFolders.length} {t('dataPreload.workspace.folders')}</div>
-                  <div className="truncate font-mono" title={labelFolders.join('\n')}>{labelFolders.join(' · ')}</div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <Label className="text-xs text-muted-foreground">{t('dataPreload.workspace.description')}</Label>
-
-                {isWorkspaceLocked && workspaceHasJson && !isCheckingWorkspace ? (
-                  <div className="p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 rounded-lg space-y-2">
-                    <div className="flex items-center gap-2 text-amber-700">
-                      <Info className="w-4 h-4" />
-                      <span className="text-xs font-medium">{t('dataPreload.workspace.locked')}</span>
-                    </div>
-                    <div className="text-xs font-mono truncate">{workspacePath || defaultWorkspacePath}</div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="relative">
-                      <Input value={isWorkspaceCustom ? workspacePath : defaultWorkspacePath}
-                        placeholder={defaultWorkspacePath || 'default'}
-                        onChange={e => {
-                          const nextPath = e.target.value;
-                          setWorkspacePath(nextPath);
-                          setWorkspacePathNeedsCheck(true);
-                          setIsWorkspaceCustom(normalizeComparablePath(nextPath) !== normalizeComparablePath(defaultWorkspacePath));
-                          setWorkspaceHasJson(false);
-                          setIsWorkspaceLocked(false);
-                        }}
-                        onBlur={async e => {
-                          const nextPath = e.currentTarget.value.trim();
-                          if (nextPath) {
-                            await checkWorkspaceForJson(nextPath, false);
-                            setWorkspacePathNeedsCheck(false);
-                          }
-                        }}
-                        className="h-9 text-xs pr-9 font-mono" disabled={isWorkspaceConfirming || isCheckingWorkspace || isLoadingWorkspaceAnnotations} />
-                      <button onClick={() => setWorkspaceExplorerOpen(true)} disabled={isWorkspaceConfirming || isCheckingWorkspace || isLoadingWorkspaceAnnotations}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        <FolderOpen size={14} />
-                      </button>
-                    </div>
-                    {workspaceHasJson && !isCheckingWorkspace && (
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-destructive">
-                        <Info className="size-3.5" />
-                        <span>{t('dataPreload.workspace.existingWarning')}</span>
-                      </div>
-                    )}
-                    <div className="text-xs text-muted-foreground">
-                      {t('dataPreload.workspace.default')}: <span className="font-mono">{defaultWorkspacePath || t('dataPreload.workspace.notSet')}</span>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-          </div>
-        );
-
       case 'import':
         return renderAnnotationImport();
 
@@ -1775,12 +1702,11 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                       <Plus className="w-3.5 h-3.5 mr-1.5" />{t('dataPreload.views.addView')}
                     </Button>
                   )}
-                  {activeStep !== 'labels' && !(activeStep === 'workspace' && labelFolders.length > 0) && <Button variant="ghost" size="sm"
+                  {activeStep !== 'labels' && <Button variant="ghost" size="sm"
                     disabled={(activeStep === 'folders' && folders.length === 0) || (activeStep === 'views' && views.length === 0)}
                     onClick={() => {
                       if (activeStep === 'folders') { clearFolders(); setInferredData({}); }
                       else if (activeStep === 'views') clearViews();
-                      else if (activeStep === 'workspace') handleWorkspaceReset();
                       else if (activeStep === 'import') {
                         setAnnotationCandidates([]);
                         setSelectedAnnotationPath('');
@@ -1846,13 +1772,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
         onClose={() => setExplorerOpen(false)}
         onConfirm={handleFolderSelectConfirm}
         selectType={explorerMode}
-      />
-      <FileExplorerDialog 
-        open={workspaceExplorerOpen}
-        initialPath={workspacePath || defaultWorkspacePath || ''}
-        onClose={() => setWorkspaceExplorerOpen(false)}
-        onConfirm={handleWorkspaceSelectConfirm}
-        selectType="dir"
       />
       <FileExplorerDialog
         open={metaSaveDirExplorerOpen}
