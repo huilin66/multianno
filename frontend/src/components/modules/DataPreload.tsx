@@ -34,7 +34,7 @@ import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
   FolderOpen, Plus, Trash2, Info, UploadCloud, History,
-  ChevronRight, RotateCcw, Search, Circle, CircleDot
+  ChevronRight, RotateCcw, Search
 } from 'lucide-react';
 
 interface DataPreloadProps {
@@ -1320,17 +1320,17 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                   </div>
 
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground border-t border-border pt-2">
-                    <span>📐 {folder.metadata.width}×{folder.metadata.height}</span>
-                    <span>🎨 {folder.metadata.bands} bands</span>
-                    <span>📄 {folder.metadata.fileType}</span>
+                    <span>{t('dataPreload.folders.size')}: {folder.metadata.width}×{folder.metadata.height}</span>
+                    <span>{t('dataPreload.folders.bands')}: {folder.metadata.bands}</span>
+                    <span>{t('dataPreload.folders.fileType')}: {folder.metadata.fileType}</span>
                     {folder.rawProfile?.kind === 'plain_raw' && (
                       <span>
-                        RAW {folder.rawProfile.width}×{folder.rawProfile.height} {folder.rawProfile.bit || folder.rawProfile.bitDepth}bit {folder.rawProfile.pattern || folder.rawProfile.bayer}
+                        {t('dataPreload.folders.rawProfile')}: {folder.rawProfile.width}×{folder.rawProfile.height} {folder.rawProfile.bit || folder.rawProfile.bitDepth}bit {folder.rawProfile.pattern || folder.rawProfile.bayer}
                       </span>
                     )}
-                    <span className="text-green-600">✓ {folder.metadata.sceneGroupsLoaded} loaded</span>
+                    <span className="text-green-600">{t('dataPreload.folders.loaded')}: {folder.metadata.sceneGroupsLoaded ?? 0}</span>
                     {folder.metadata.sceneGroupsSkipped > 0 && (
-                      <span className="text-destructive">✗ {folder.metadata.sceneGroupsSkipped} skipped</span>
+                      <span className="text-destructive">{t('dataPreload.folders.skipped')}: {folder.metadata.sceneGroupsSkipped}</span>
                     )}
                   </div>
                 </div>
@@ -1390,17 +1390,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
               return (
               <div key={path} className={`space-y-2 rounded-lg border p-4 transition-colors ${isMainWorkspace ? 'border-primary/40 bg-primary/5' : 'bg-muted/20'}`}>
                 <div className="flex items-center gap-2">
-                <button type="button" onClick={() => void setMainWorkspace(path)} disabled={isMainWorkspace}
-                  aria-pressed={isMainWorkspace}
-                  aria-label={t('dataPreload.workspace.mainWorkspace')}
-                  title={t('dataPreload.workspace.mainWorkspace')}
-                  className={`flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
-                    isMainWorkspace
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border text-muted-foreground hover:border-primary hover:text-primary'
-                  }`}>
-                  {isMainWorkspace ? <CircleDot className="size-4" /> : <Circle className="size-4" />}
-                </button>
                 <div className="relative min-w-0 flex-1">
                   <Input defaultValue={path} className="h-8 pr-9 font-mono text-xs" disabled={isMainWorkspace}
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
@@ -1414,11 +1403,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                     <FolderOpen size={14} />
                   </button>
                 </div>
-                {isMainWorkspace && (
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">
-                    {t('dataPreload.workspace.mainWorkspace')}
-                  </span>
-                )}
                 <Button variant="ghost" size="icon" className="size-7 shrink-0 text-destructive" aria-label={t('dataPreload.views.removeLabelFolder')}
                   disabled={isMainWorkspace}
                   onClick={() => useStore.setState(state => ({
@@ -1428,17 +1412,29 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
                   <Trash2 className="size-4" />
                 </Button>
                 </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2 text-[10px] text-muted-foreground" aria-live="polite">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-2 text-[10px] text-muted-foreground">
+                  {isMainWorkspace ? (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      {t('dataPreload.workspace.mainWorkspace')}
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => void setMainWorkspace(path)}
+                      className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium transition-colors hover:border-primary/60 hover:text-primary">
+                      {t('dataPreload.workspace.setAsMainWorkspace')}
+                    </button>
+                  )}
+                  <span aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {stats === undefined ? t('dataPreload.views.labelStatsLoading')
                     : stats === null ? <span className="text-destructive">{t('dataPreload.views.labelStatsUnavailable')}</span>
                     : <>
-                      <span>📄 {t('dataPreload.views.labelFiles', stats)}</span>
-                      <span>📦 {t('dataPreload.views.labelObjects', stats)}</span>
-                      <span className="text-green-600">✓ {t('dataPreload.views.labelMatched', { matched: stats.matched, total: stems.length })}</span>
+                      <span>{t('dataPreload.views.filesLabel')}: {stats.files}</span>
+                      <span>{t('dataPreload.views.objectsLabel')}: {stats.objects}</span>
+                      <span className="text-green-600">{t('dataPreload.views.matchedLabel')}: {stats.matched}/{stems.length}</span>
                       {stats.unreadable > 0 && (
-                        <span className="text-destructive">✗ {t('dataPreload.views.labelUnreadable', stats)}</span>
+                        <span className="text-destructive">{t('dataPreload.views.unreadableLabel')}: {stats.unreadable}</span>
                       )}
                     </>}
+                  </span>
                 </div>
               </div>
             ); })}

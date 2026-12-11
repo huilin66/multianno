@@ -689,7 +689,13 @@
       "inferredExt": ", ext:",
       "inferredFrom": "from",
       "restoreAuto": "restore auto",
-      "noInferenceData": "no inference data"
+      "noInferenceData": "no inference data",
+      "size": "Size",
+      "bands": "Bands",
+      "fileType": "Type",
+      "rawProfile": "RAW",
+      "loaded": "Loaded",
+      "skipped": "Skipped"
     },
     "views": {
       "addView": "Add View",
@@ -703,6 +709,10 @@
       "labelStatsLoading": "Scanning label folder…",
       "labelMissingScenes": "{{count}} scenes without a readable label file",
       "labelStatsUnavailable": "Could not scan label folder",
+      "filesLabel": "Files",
+      "objectsLabel": "Objects",
+      "matchedLabel": "Matched",
+      "unreadableLabel": "Unreadable",
       "labelFiles": "{{files}} files",
       "labelObjects": "{{objects}} objects",
       "labelMatched": "{{matched}}/{{total}} scenes matched",
@@ -718,6 +728,7 @@
       "activeWorkspaceSet": "Active Workspaces",
       "mainWorkspace": "Main Workspace",
       "mainWorkspaceSource": "Main Workspace",
+      "setAsMainWorkspace": "Set as main workspace",
       "folders": "folders",
       "activate": "Activate",
       "active": "Active",

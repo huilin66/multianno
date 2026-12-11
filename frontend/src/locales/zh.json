@@ -689,7 +689,13 @@
       "inferredExt": ", 扩展名:",
       "inferredFrom": "基于",
       "restoreAuto": "恢复 auto",
-      "noInferenceData": "无推理数据"
+      "noInferenceData": "无推理数据",
+      "size": "尺寸",
+      "bands": "波段",
+      "fileType": "类型",
+      "rawProfile": "RAW",
+      "loaded": "已加载",
+      "skipped": "跳过"
     },
     "views": {
       "addView": "添加视图",
@@ -703,6 +709,10 @@
       "labelStatsLoading": "正在扫描标注文件夹…",
       "labelMissingScenes": "{{count}} 个场景没有可读取的标注文件",
       "labelStatsUnavailable": "无法扫描标注文件夹",
+      "filesLabel": "文件",
+      "objectsLabel": "对象",
+      "matchedLabel": "匹配",
+      "unreadableLabel": "不可读",
       "labelFiles": "{{files}} 个标注文件",
       "labelObjects": "{{objects}} 个对象",
       "labelMatched": "匹配 {{matched}}/{{total}} 个场景",
@@ -718,6 +728,7 @@
       "activeWorkspaceSet": "当前工作区集合",
       "mainWorkspace": "主工作区",
       "mainWorkspaceSource": "主工作区",
+      "setAsMainWorkspace": "设为主工作区",
       "folders": "个文件夹",
       "activate": "激活",
       "active": "已激活",
