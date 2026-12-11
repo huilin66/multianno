@@ -370,9 +370,6 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-xs font-semibold text-primary">
-                    {String(image.id).padStart(2, '0')}
-                  </span>
                   <div className="min-w-0">
                     <h4 className="truncate text-sm font-semibold text-foreground" title={image.path}>
                       {getPathBasename(image.path)}
@@ -456,11 +453,6 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className={`flex h-8 shrink-0 items-center justify-center rounded-lg px-2 font-mono text-[11px] font-semibold ${
-                    isMainWorkspace ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {label.id}
-                  </span>
                   <div className="min-w-0">
                     <h4 className="truncate text-sm font-semibold text-foreground" title={label.path}>
                       {label.name || getPathBasename(label.path)}
@@ -520,11 +512,6 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
-                    view.isMain ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {view.isMain ? 'M' : 'A'}
-                  </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="truncate text-sm font-semibold text-foreground">{view.id}</h4>
