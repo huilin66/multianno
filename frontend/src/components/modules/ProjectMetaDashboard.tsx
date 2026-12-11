@@ -5,7 +5,6 @@ import {
   Download,
   Edit3,
   FolderOpen,
-  HardDrive,
   Images,
   Layers,
   Tags,
@@ -25,6 +24,8 @@ type MetaLabel = ProjectMetaContract['labels'][number];
 type MetaView = ProjectMetaContract['views'][number];
 
 const DEFAULT_CROP = { t: 0, r: 100, b: 100, l: 0 };
+
+const normalizeMetaPath = (path: string) => path.trim().replace(/[\\/]+$/, '').toLowerCase();
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
@@ -117,7 +118,6 @@ function ViewSettingsSummary({ view, t }: { view: MetaView; t: (key: string) => 
 export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}) {
   const { t } = useTranslation();
   const { projectName, folders, views, setActiveModule } = useStore();
-  const workspacePath = useStore((state) => state.workspacePath);
 
   if (!folders || folders.length === 0) {
     return (
@@ -138,8 +138,8 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
   }
 
   const meta: ProjectMetaContract = generateProjectMetaConfig(useStore.getState());
-  const metaWorkspacePath = meta.workspacePath || workspacePath || '';
   const sceneCount = Object.keys(meta.sceneGroups || {}).length;
+  const workspaceKey = normalizeMetaPath(meta.workspacePath || '');
   const imagePathById = new Map(meta.images.map((image) => [String(image.id), image.path]));
 
   const handleExportJSON = () => {
@@ -163,13 +163,6 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
               </h2>
               <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 {t('projectMeta.overview.schema')} v{meta.schemaVersion}
-              </span>
-            </div>
-            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-              <HardDrive className="size-3.5 shrink-0" />
-              <span className="shrink-0">{t('projectMeta.overview.workspace')}:</span>
-              <span className="min-w-0 truncate font-mono" title={metaWorkspacePath || t('projectMeta.overview.notConfigured')}>
-                {metaWorkspacePath || t('projectMeta.overview.notConfigured')}
               </span>
             </div>
           </div>
@@ -230,7 +223,16 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
               <tbody>
                 {meta.labels.map((label: MetaLabel) => (
                   <tr key={label.id} className="border-b border-border/60 last:border-0">
-                    <Td className="max-w-0 truncate font-mono" title={label.path}>{label.path}</Td>
+                    <Td className="max-w-0 font-mono" title={label.path}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate">{label.path}</span>
+                        {normalizeMetaPath(label.path) === workspaceKey && (
+                          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-sans text-[9px] font-semibold text-primary">
+                            {t('dataPreload.workspace.mainWorkspace')}
+                          </span>
+                        )}
+                      </span>
+                    </Td>
                     <Td className="font-mono">{label.format || '—'}</Td>
                     <Td className={label.readOnly ? 'text-muted-foreground' : 'text-primary'}>
                       {label.readOnly ? t('projectMeta.labels.readOnly') : t('projectMeta.labels.editable')}
