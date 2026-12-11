@@ -1086,9 +1086,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-bold">{t('dataPreload.annotations.title')}</div>
-            <p className="mt-1 text-[10px] text-muted-foreground">
-              {t('dataPreload.annotations.description')}
-            </p>
           </div>
           <Button
             variant="ghost"
@@ -1106,12 +1103,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
             <div className="font-semibold">{t('dataPreload.annotations.existingWorkspace')}</div>
             <div className="mt-0.5">{t('dataPreload.annotations.existingWorkspaceHint')}</div>
-          </div>
-        )}
-
-        {annotationDetectionState === 'scanning' && (
-          <div className="rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-[10px] text-muted-foreground">
-            {t('dataPreload.annotations.scanningHint')}
           </div>
         )}
 
@@ -1177,9 +1168,6 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-[10px] font-semibold">{t('dataPreload.annotations.importTitle')}</div>
-                <div className="mt-0.5 text-[9px] text-muted-foreground">
-                  {t(annotationImportEnabled ? 'dataPreload.annotations.willImport' : 'dataPreload.annotations.skipImport')}
-                </div>
               </div>
               <Button
                 type="button"
