@@ -1077,7 +1077,7 @@ export function DataPreload({ onClose, isCreatingProject = false }: DataPreloadP
           </div>
         </div>
 
-        <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
+        <div className="flex items-center justify-between gap-4 border-t border-border">
           <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {t('dataPreload.project.metaFile')}
           </span>
