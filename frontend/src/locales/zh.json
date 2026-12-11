@@ -1636,6 +1636,7 @@
       "showingRows": "显示 {{shown}} / {{total}}",
       "loadMoreRows": "加载更多",
       "readOnlySource": "只读",
+      "readOnlySourceDesc": "请切换到主工作区后再编辑。参考标签源仅用于查看。",
       "source": "来源",
       "labelSource": "标注源",
       "allSources": "全部来源",

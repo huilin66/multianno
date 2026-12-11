@@ -1636,6 +1636,7 @@
       "showingRows": "Showing {{shown}} of {{total}}",
       "loadMoreRows": "Load more",
       "readOnlySource": "Read-only",
+      "readOnlySourceDesc": "Switch to the main workspace to edit labels. Reference label sources are read-only.",
       "source": "Source",
       "labelSource": "Label Source",
       "allSources": "All Sources",

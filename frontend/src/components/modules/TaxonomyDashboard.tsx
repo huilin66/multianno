@@ -2351,17 +2351,17 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     && normalizeLabelFolderPath(selectedSourcePath) !== normalizeLabelFolderPath(workspacePath),
   );
 
+  // Only the Main Workspace is writable. Other label folders are reference
+  // label sources: their annotations and attribute values can be inspected,
+  // but taxonomy edits must never rewrite their JSON files.
   const getSaveDirs = (): string[] => {
-    const activeLabelDirs = uniqueLabelFolderPaths([
-      ...labelFolders,
-      ...(workspacePath ? [workspacePath] : []),
-    ]);
+    if (workspacePath) return [workspacePath];
+    const activeLabelDirs = uniqueLabelFolderPaths(labelFolders);
     if (activeLabelDirs.length > 0) return activeLabelDirs;
     return folders.map((f: any) => f.path).filter(Boolean);
   };
 
-  // The label source switch only scopes read-only statistics and cache checks.
-  // Taxonomy writes keep operating on the full active label set.
+  // Statistics follow the selected label source, including read-only ones.
   const getStatisticsSaveDirs = (): string[] => {
     if (selectedSourcePath) return [selectedSourcePath];
     return getSaveDirs();
@@ -2581,6 +2581,14 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     stageName: string,
     includesStatisticsStage = false,
   ) => {
+    // Defense in depth: the editing panes are disabled for reference sources,
+    // but an editor opened before switching sources must not write either.
+    if (isReadOnlySource) {
+      throw new Error(t(
+        'taxonomyDashboard.readOnlySourceDesc',
+        'Switch to the main workspace to edit labels. Reference label sources are read-only.',
+      ));
+    }
     const operationKey = beginTaxonomyWrite(stageName, includesStatisticsStage);
     return runTaxonomyJob(operation, payload, (job: TaxonomyJobState) => {
       setProcessingProgress((current) => {
