@@ -1632,6 +1632,8 @@
     "foundObjects": "Found {{count}} Objects!"
   },
   "taxonomyDashboard": {
+      "labelSource": "Label Source",
+      "allSources": "All Sources",
     "globalOverview": "Annotation Overview",
     "annotationTable": "Annotation Table",
     "annotationTableDesc": "Browse and filter every annotation in the current project.",

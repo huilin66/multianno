@@ -1346,6 +1346,9 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   const [detailSectionsExpanded, setDetailSectionsExpanded] = useState({ browse: true, statistics: false });
   const [statsStatus, setStatsStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [statsData, setStatsData] = useState<any>(null); 
+  const [selectedLabelSource, setSelectedLabelSource] = useState<string>('__all__');
+  const selectedLabelSourceRef = useRef<string>('__all__');
+  selectedLabelSourceRef.current = selectedLabelSource;
   const statsRequestIdRef = useRef(0);
   const attributeEditRestoreRef = useRef<{ value: string | null } | null>(null);
   const [activeShapeTab, setActiveShapeTab] = useState<'bbox' | 'polygon'>('polygon'); // Overview 下方的 Shape Tab
@@ -2321,6 +2324,14 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     [previewDisplayObjects, previewObjectIndex, previewDimensions]
   );
 
+  const labelSourceChoices = useMemo(
+    () => uniqueLabelFolderPaths([
+      ...(workspacePath ? [workspacePath] : []),
+      ...labelFolders,
+    ]),
+    [labelFolders, workspacePath],
+  );
+
   const getSaveDirs = (): string[] => {
     const activeLabelDirs = uniqueLabelFolderPaths([
       ...labelFolders,
@@ -2328,6 +2339,21 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     ]);
     if (activeLabelDirs.length > 0) return activeLabelDirs;
     return folders.map((f: any) => f.path).filter(Boolean);
+  };
+
+  // The label source switch only scopes read-only statistics and cache checks.
+  // Taxonomy writes keep operating on the full active label set.
+  const getStatisticsSaveDirs = (): string[] => {
+    const selected = selectedLabelSourceRef.current;
+    if (selected && selected !== '__all__') return [selected];
+    return getSaveDirs();
+  };
+
+  const handleLabelSourceChange = (value: string) => {
+    if (value === selectedLabelSource) return;
+    setSelectedLabelSource(value);
+    setStatsData(null);
+    setStatsStatus('idle');
   };
 
   const handleOpenPreviewScene = useCallback((stem: string) => {
@@ -2915,7 +2941,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
   // The annotation table itself reads the already-loaded in-memory snapshot,
   // so its first load remains local and does not trigger a JSON scan.
   useEffect(() => {
-    const saveDirs = getSaveDirs();
+    const saveDirs = getStatisticsSaveDirs();
     if (saveDirs.length === 0) return;
 
     const initializationKey = saveDirs.join("\n");
@@ -2938,7 +2964,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
     };
 
     void initializeTaxonomyData();
-  }, [folders, labelFolders, workspacePath]);
+  }, [folders, labelFolders, workspacePath, selectedLabelSource]);
 
   useEffect(() => {
     // The table is snapshot-based. Reload it once the read-only secondary
@@ -2980,7 +3006,7 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
 
     setStatsStatus('loading');
     try {
-      const saveDirs = getSaveDirs();
+      const saveDirs = getStatisticsSaveDirs();
       const rawData = !showProgress && !forceRefresh
         ? await fetchProjectStatistics(saveDirs, false)
         : await runTaxonomyJob(
@@ -4027,6 +4053,31 @@ export function TaxonomyDashboard({ onClose, onCacheTimestampChange }: TaxonomyD
             >
               <Table2 className="w-4 h-4 mr-2" /> {t('taxonomyDashboard.annotationTable', 'Annotation Table')}
             </Button>
+
+            <div className="mt-2 space-y-1 px-1">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('taxonomyDashboard.labelSource', 'Label Source')}
+              </div>
+              <Select value={selectedLabelSource} onValueChange={handleLabelSourceChange}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue>
+                    {selectedLabelSource === '__all__'
+                      ? t('taxonomyDashboard.allSources', 'All Sources')
+                      : (selectedLabelSource.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || selectedLabelSource)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__" className="text-xs">
+                    {t('taxonomyDashboard.allSources', 'All Sources')}
+                  </SelectItem>
+                  {labelSourceChoices.map((path) => (
+                    <SelectItem key={path} value={path} className="text-xs" title={path}>
+                      {path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <Button
               variant="ghost"
               onClick={() => setExpanded((previous) => ({ ...previous, taxonomy: !previous.taxonomy }))}

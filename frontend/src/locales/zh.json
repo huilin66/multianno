@@ -1632,6 +1632,8 @@
     "foundObjects": "找到 {{count}} 个对象!"
   },
   "taxonomyDashboard": {
+      "labelSource": "标注源",
+      "allSources": "全部来源",
     "globalOverview": "标注概览",
     "annotationTable": "标注表",
     "annotationTableDesc": "浏览并筛选当前项目中的全部标注。",
