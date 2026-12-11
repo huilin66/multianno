@@ -441,32 +441,49 @@ Primary files:
 
 Project metadata describes workspace paths, image folders, views, taxonomy, and scene groups.
 
+Current schema is v3 (`schemaVersion: 3`) and is the only supported format since MultiAnno 4.0; v2 project files (`folders` / `labelFolders` / `"folder id"`) are rejected on load. Convert an existing v2 file once with:
+
+```bash
+python scripts/migrate_project_meta_v3.py path/to/project_meta.json --in-place
+```
+
 Core fields:
 
 ```text
+schemaVersion
 projectName
 workspacePath
-sceneGroups
-folders
+images
+labels
 views
+sceneGroups
 taxonomyClasses
 taxonomyAttributes
+classOrder
 ```
 
-### 6.2 folders
+### 6.2 images and labels
 
-`folders` represents image folders in a project.
+`images` represents image folders; `labels` represents label folders.
 
-Important fields:
+Important `images` fields:
 
-- `Id`
+- `id`
 - `path`
 - `suffix`
 - `extension`
-- `files in sceneGroups`
-- `files Skipped`
-- `files total`
-- `image meta`
+- `filesInSceneGroups`
+- `filesSkipped`
+- `filesTotal`
+- `imageMeta` (`width`, `height`, `bands`, `dataType`)
+
+Important `labels` fields:
+
+- `id` (`ls_1`, `ls_2`, ... referenced by views)
+- `name`
+- `path`
+- `format`
+- `readOnly`
 
 ### 6.3 sceneGroups
 
@@ -487,7 +504,9 @@ sceneGroups[stem][folderPath] = fileName
 Important fields:
 
 - `id`
-- `folder id`
+- `imageId` (references `images[].id`)
+- `labelSourceIds` (references `labels[].id`)
+- `editLabelSourceId` (label set written by edits)
 - `bands`
 - `renderMode`
 - `isMain`

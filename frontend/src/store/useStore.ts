@@ -1,7 +1,7 @@
 // src/store/useStore.ts
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { normalizeProjectMeta, ProjectMetaContract } from '../config/contract';
+import { ProjectMetaContract } from '../config/contract';
 import { AI_ENV_DEFAULTS, VLM_ENV_DEFAULTS } from '../config/env';
 import { ensureUniqueAnnotationIds } from '../lib/annotationIds';
 
@@ -507,8 +507,10 @@ export const useStore = create<AppState>()(
       setProjectName: (name) => set({ projectName: name }),
       setProjectMetaPath: (path) => set({ projectMetaPath: path }),
       setProjectMetadata: (data) => set({ projectMetadata: data }),
-      loadProjectMeta: (rawMeta) => {
-        const meta = normalizeProjectMeta(rawMeta as any);
+      loadProjectMeta: (meta) => {
+        if (!Array.isArray(meta?.images) || !Array.isArray(meta?.labels) || !Array.isArray(meta?.views)) {
+          throw new Error('Unsupported project format: MultiAnno 4.0 requires schema v3 (images / labels / views).');
+        }
         const loadedStems = meta.sceneGroups
           ? Object.keys(meta.sceneGroups).sort(naturalStringCompare)
           : [];
@@ -522,22 +524,27 @@ export const useStore = create<AppState>()(
           ...savedClassOrder.filter((id: string) => loadedClassIds.includes(id)),
           ...loadedClassIds.filter((id: string) => !savedClassOrder.includes(id)),
         ];
-        const loadedViews = (meta.views || []).map(v => normalizeViewCrop({
-          id: v.id,
-          labelSource: v.labelSource,
-          folderId: String(v["folder id"]),
-          bands: v.bands,
-          isMain: v.isMain,
-          opacity: 1,
-          colormap: (v.bands.length === 1 && v.renderMode !== 'rgb' ? (v.renderMode || 'gray') : 'gray') as any,
-          transform: v.transform,
-          crop: v.crop ?? (v.transform as any)?.crop,
-          settings: v.settings || { brightness: 1, contrast: 1, saturation: 1, minMax: [0, 100],
-            gamma: 1.0, enhancementMode: 'manual', spatialFilter: 'none', invert: false,
-            binarize: { enabled: false, threshold: 128 }
-           },
-        }));
-        const loadedLabelFolders = uniqueWorkspacePaths(meta.labelFolders ?? []);
+        const labelPathById = new Map((meta.labels || []).map((label) => [String(label.id), label.path] as const));
+        const loadedViews = (meta.views || []).map(v => {
+          const labelId = v.editLabelSourceId ?? v.labelSourceIds?.[0] ?? null;
+          const labelSource = labelId ? labelPathById.get(String(labelId)) : undefined;
+          return normalizeViewCrop({
+            id: v.id,
+            labelSource,
+            folderId: String(v.imageId),
+            bands: v.bands,
+            isMain: v.isMain,
+            opacity: 1,
+            colormap: (v.bands.length === 1 && v.renderMode !== 'rgb' ? (v.renderMode || 'gray') : 'gray') as any,
+            transform: v.transform,
+            crop: v.crop,
+            settings: v.settings || { brightness: 1, contrast: 1, saturation: 1, minMax: [0, 100],
+              gamma: 1.0, enhancementMode: 'manual', spatialFilter: 'none', invert: false,
+              binarize: { enabled: false, threshold: 128 }
+             },
+          });
+        });
+        const loadedLabelFolders = uniqueWorkspacePaths((meta.labels || []).map(label => label.path));
         const viewLabelFolders = loadedViews
           .map(view => view.labelSource)
           .filter((source): source is string => isExplicitLabelFolderSource(source));
@@ -549,49 +556,53 @@ export const useStore = create<AppState>()(
 
         set({
           projectName: meta.projectName || 'Untitled Project',
-          // The main view's label folder is the main workspace. Keep the
-          // legacy metadata fallback for projects created before label folders
-          // became the workspace source of truth.
+          // The main view's label folder is the main workspace.
           workspacePath: mainViewLabelFolder || meta.activeWorkspacePath || meta.workspacePath || null,
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,
           taxonomyAttributes: meta.taxonomyAttributes || [],
           attributeOrder: (meta.taxonomyAttributes || []).map((a: any) => a.id),
-          
-          folders: (meta.folders || []).map(f => ({
-            id: String(f.Id),
-            path: f.path,
-            suffix: f.suffix || '',
-            extension: f.extension || '',
-            rawProfile: (f as any).rawProfile,
-            files: [], 
-            metadata: {
-              height: f["image meta"].height === 'Unknown' ? 0 : Number(f["image meta"].height),
-              width: f["image meta"].width === 'Unknown' ? 0 : Number(f["image meta"].width),
-              bands: f["image meta"].bands === 'Unknown' ? 0 : Number(f["image meta"].bands),
-              fileType: f["image meta"]["data type"],
-              dataType: f["image meta"]["data type"],
-              sceneGroupsLoaded: f["files in sceneGroups"],
-              sceneGroupsSkipped: f["files Skipped"],
-            }
-          })),
-          
+
+          folders: (meta.images || []).map(image => {
+            const imageMeta = (image.imageMeta || {}) as { width?: unknown; height?: unknown; bands?: unknown; dataType?: string };
+            const toNumber = (value: unknown) => (
+              value === 'Unknown' || value === undefined || value === null ? 0 : Number(value)
+            );
+            return {
+              id: String(image.id),
+              path: image.path,
+              suffix: image.suffix || '',
+              extension: image.extension || '',
+              rawProfile: image.rawProfile,
+              files: [],
+              metadata: {
+                height: toNumber(imageMeta.height),
+                width: toNumber(imageMeta.width),
+                bands: toNumber(imageMeta.bands),
+                fileType: imageMeta.dataType || 'uint8',
+                dataType: imageMeta.dataType || 'uint8',
+                sceneGroupsLoaded: image.filesInSceneGroups || 0,
+                sceneGroupsSkipped: image.filesSkipped || 0,
+              },
+            };
+          }),
+
           views: loadedViews,
-          
+
           labelFolders: normalizedLabelFolders,
           // 🌟 2. 将计算好的 stems 放入内存，唤醒左侧文件树
           stems: loadedStems,
-          
+
           // 🌟 3. 自动选中第一张图，唤醒主绘图区
-          currentStem: loadedStems.length > 0 ? loadedStems[0] : null, 
+          currentStem: loadedStems.length > 0 ? loadedStems[0] : null,
 
           annotations: [],
           selectedAnnotationIds: [],
           pendingAnnotationFocus: null,
           isAnnotationDirty: false,
           dirtyAnnotationStems: [],
-          stemMetadata: {}, 
+          stemMetadata: {},
           completedViews: [],
         });
       },

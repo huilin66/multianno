@@ -1,6 +1,6 @@
 // src/lib/projectUtils.ts
 import { AppState, useStore, Annotation } from '../store/useStore';
-import type { ProjectMetaContract, ProjectMetaV3 } from '../config/contract';
+import type { ProjectMetaContract } from '../config/contract';
 import { getFileContent } from '../api/client';
 
 export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> => {
@@ -10,8 +10,8 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
       try {
         const json = JSON.parse(e.target?.result as string);
         // 简单校验一下文件格式
-        if (!Array.isArray(json.views) || !(Array.isArray(json.images) || Array.isArray(json.folders))) {
-          throw new Error("Invalid project file format. Missing views or image folders.");
+        if (!Array.isArray(json.views) || !Array.isArray(json.images) || !Array.isArray(json.labels)) {
+          throw new Error("Invalid project file format: schema v3 requires images, labels and views.");
         }
         resolve(json as ProjectMetaContract);
       } catch (err) {
@@ -23,7 +23,7 @@ export const readProjectJsonFile = (file: File): Promise<ProjectMetaContract> =>
   });
 };
 
-export function generateProjectMetaConfig(state: AppState): ProjectMetaV3 {
+export function generateProjectMetaConfig(state: AppState): ProjectMetaContract {
   const { folders, views, taxonomyClasses, taxonomyAttributes, sceneGroups, classOrder } = state;
   const mainViewLabelSource = views.find(view => view.isMain)?.labelSource;
   const mainWorkspacePath = mainViewLabelSource && mainViewLabelSource !== 'workspace' && mainViewLabelSource !== 'none'

@@ -7,7 +7,6 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { FolderSearch, AlertCircle, History } from 'lucide-react';
 import { loadProjectMetaFromServer, analyzeWorkspaceFolders } from '../../api/client';
-import { normalizeProjectMeta } from '../../config/contract';
 import { FileExplorerDialog } from './FileExplorerDialog';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import {
@@ -83,15 +82,18 @@ export function LoadProject({ onClose }: { onClose: () => void }) {
     setLoadStage('metadata');
 
     try {
-      const meta = normalizeProjectMeta(await loadProjectMetaFromServer(filePath));
+      const meta = await loadProjectMetaFromServer(filePath);
+      if (!Array.isArray(meta.images) || !Array.isArray(meta.labels) || !Array.isArray(meta.views)) {
+        throw new Error('Unsupported project format: MultiAnno 4.0 requires schema v3 (images / labels / views).');
+      }
       setLoadStage('analyzing');
       resetProject();
       useStore.getState().setProjectMetaPath(filePath);
       loadProjectMeta(meta);
 
-      if (meta.folders && meta.folders.length > 0) {
+      if (meta.images && meta.images.length > 0) {
         try {
-          const payloadData = meta.folders.map((f: any) => ({
+          const payloadData = meta.images.map((f: any) => ({
             path: f.path,
             suffix: f.suffix || ''
           }));
@@ -104,8 +106,8 @@ export function LoadProject({ onClose }: { onClose: () => void }) {
             useStore.getState().setCurrentStem(sortedStems[0]);
 
             const state = useStore.getState();
-            const mainViewFolderId = meta.views?.find((v: any) => v.isMain)?.["folder id"];
-            const mainFolder = meta.folders?.find((f: any) => f.Id === mainViewFolderId) || meta.folders[0];
+            const mainImageId = meta.views?.find((v: any) => v.isMain)?.imageId;
+            const mainFolder = meta.images?.find((image: any) => image.id === mainImageId) || meta.images[0];
             const loadPath = state.workspacePath || mainFolder?.path || '';
             
             if (loadPath) {

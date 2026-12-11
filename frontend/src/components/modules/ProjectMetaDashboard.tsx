@@ -16,7 +16,6 @@ import type { LucideIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { COLOR_MAPS } from '../../config/colors';
 import type { ProjectMetaContract } from '../../config/contract';
-import { normalizeProjectMeta } from '../../config/contract';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { useStore } from '../../store/useStore';
 
@@ -24,7 +23,7 @@ interface ProjectMetaDashboardProps {
   onClose?: () => void;
 }
 
-type MetaFolder = ProjectMetaContract['folders'][number];
+type MetaFolder = ProjectMetaContract['images'][number];
 type MetaView = ProjectMetaContract['views'][number];
 
 const badgeStyles = {
@@ -119,13 +118,13 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function FolderCard({ folder, t }: { folder: MetaFolder; t: TFunction; key?: string | number }) {
-  const imageMeta = folder['image meta'];
+  const imageMeta = folder.imageMeta;
 
   return (
     <article className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 transition-colors hover:border-blue-200 hover:bg-blue-50/30 dark:border-neutral-800 dark:bg-black/20 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/[0.04]">
       <div className="flex min-w-0 items-start gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 font-mono text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-          {String(folder.Id).padStart(2, '0')}
+          {String(folder.id).padStart(2, '0')}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100" title={folder.path}>
@@ -146,19 +145,19 @@ function FolderCard({ folder, t }: { folder: MetaFolder; t: TFunction; key?: str
         <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.validFiles')}</div>
           <div className="mt-0.5 font-mono text-base font-semibold text-emerald-600 dark:text-emerald-400">
-            {folder['files in sceneGroups']}
+            {folder.filesInSceneGroups ?? 0}
           </div>
         </div>
         <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.skipped')}</div>
           <div className="mt-0.5 font-mono text-base font-semibold text-rose-600 dark:text-rose-400">
-            {folder['files Skipped']}
+            {folder.filesSkipped ?? 0}
           </div>
         </div>
         <div className="rounded-lg border border-neutral-200 bg-white px-2 py-2 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="text-[10px] uppercase tracking-wide text-neutral-500">{t('projectMeta.folders.total')}</div>
           <div className="mt-0.5 font-mono text-base font-semibold text-blue-600 dark:text-blue-400">
-            {folder['files total']}
+            {folder.filesTotal ?? 0}
           </div>
         </div>
       </div>
@@ -170,8 +169,8 @@ function FolderCard({ folder, t }: { folder: MetaFolder; t: TFunction; key?: str
         <InfoRow label={t('projectMeta.folders.bands')}>{imageMeta?.bands ?? 'Unknown'}</InfoRow>
         <div className="col-span-3 border-t border-neutral-100 pt-1.5 dark:border-neutral-800">
           <InfoRow label={t('projectMeta.folders.type')}>
-            <span className="truncate" title={String(imageMeta?.['data type'] ?? 'uint8')}>
-              {imageMeta?.['data type'] ?? 'uint8'}
+            <span className="truncate" title={String(imageMeta?.dataType ?? 'uint8')}>
+              {imageMeta?.dataType ?? 'uint8'}
             </span>
           </InfoRow>
         </div>
@@ -253,7 +252,7 @@ function ViewCard({ view, t }: { view: MetaView; t: TFunction; key?: string | nu
               {view.isMain && <MetaBadge tone="blue">{t('projectMeta.views.baseRef')}</MetaBadge>}
             </div>
             <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-              {t('projectMeta.views.folderId')}: <span className="font-mono">{view['folder id']}</span>
+              {t('projectMeta.views.folderId')}: <span className="font-mono">{view.imageId}</span>
             </p>
           </div>
         </div>
@@ -321,7 +320,7 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
     );
   }
 
-  const meta: ProjectMetaContract = normalizeProjectMeta(generateProjectMetaConfig(useStore.getState()));
+  const meta: ProjectMetaContract = generateProjectMetaConfig(useStore.getState());
   const metaWorkspacePath = meta.workspacePath || workspacePath || '';
   const sceneCount = Object.keys(meta.sceneGroups || {}).length;
 
@@ -357,7 +356,7 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
           </div>
 
           <div className="grid shrink-0 grid-cols-3 gap-2">
-            <SummaryMetric icon={FolderOpen} label={t('projectMeta.overview.folders')} value={meta.folders.length} />
+            <SummaryMetric icon={FolderOpen} label={t('projectMeta.overview.folders')} value={meta.images.length} />
             <SummaryMetric icon={Layers} label={t('projectMeta.overview.views')} value={meta.views.length} />
             <SummaryMetric icon={Boxes} label={t('projectMeta.overview.scenes')} value={sceneCount} />
           </div>
@@ -372,11 +371,11 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
               iconClassName="text-amber-600 dark:text-amber-300"
               title={t('projectMeta.folders.title')}
               description={t('projectMeta.overview.folderDescription')}
-              count={meta.folders.length}
+              count={meta.images.length}
             />
             <div className="space-y-3 p-3.5">
-              {meta.folders.map((folder) => <FolderCard key={folder.Id} folder={folder} t={t} />)}
-              {meta.folders.length === 0 && <div className="py-8 text-center text-sm text-neutral-500">{t('projectMeta.folders.noFolders')}</div>}
+              {meta.images.map((folder) => <FolderCard key={folder.id} folder={folder} t={t} />)}
+              {meta.images.length === 0 && <div className="py-8 text-center text-sm text-neutral-500">{t('projectMeta.folders.noFolders')}</div>}
             </div>
           </section>
 

@@ -18,7 +18,6 @@ import { Legend } from '../ui/legend';
 import { loadAllProjectAnnotations } from '../../lib/annotationUtils';
 import { generateProjectMetaConfig } from '../../lib/projectUtils';
 import { SUPPORTED_TASKS, FORMAT_DETAILS, type TaskType } from '../../config/supportedFormats';
-import { normalizeProjectMeta } from '../../config/contract';
 import { showDialog } from '../../store/useDialogStore';
 import { OperationProgress } from '../ui/OperationProgress';
 import {
@@ -260,12 +259,12 @@ export function DataImport({ onClose }: { onClose?: () => void }) {
         const { projectMetaPath } = useStore.getState();
         if (projectMetaPath) {
           try {
-            const meta = normalizeProjectMeta(await loadProjectMetaFromServer(projectMetaPath));
+            const meta = await loadProjectMetaFromServer(projectMetaPath);
             useStore.getState().loadProjectMeta(meta);
 
-            if (meta.folders && meta.folders.length > 0) {
+            if (meta.images && meta.images.length > 0) {
               const analyzeResult = await analyzeWorkspaceFolders(
-                meta.folders.map((f: any) => ({ path: f.path, suffix: f.suffix || '' }))
+                meta.images.map((f: any) => ({ path: f.path, suffix: f.suffix || '' }))
               );
               if (analyzeResult.commonStems?.length > 0) {
                 useStore.getState().setStems(analyzeResult.commonStems);
@@ -273,9 +272,8 @@ export function DataImport({ onClose }: { onClose?: () => void }) {
                 useStore.getState().setSceneGroups(analyzeResult.sceneGroups);
                 useStore.getState().setCurrentStem(sortedStems[0]);
 
-                const mainFolder = meta.folders.find((f: any) =>
-                  f.Id === meta.views?.find((v: any) => v.isMain)?.["folder id"]
-                ) || meta.folders[0];
+                const mainImageId = meta.views?.find((v: any) => v.isMain)?.imageId;
+                const mainFolder = meta.images.find((image: any) => image.id === mainImageId) || meta.images[0];
 
                 const loadPath = useStore.getState().workspacePath || mainFolder?.path || '';
                 if (loadPath) {

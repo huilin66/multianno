@@ -439,32 +439,49 @@ AI 是可选功能。基础模式不应依赖 `torch` 或 `ultralytics`。
 
 项目元数据描述工作空间、图像目录、视图配置、标注体系和 scene group。
 
+当前 schema 为 v3（`schemaVersion: 3`）。自 MultiAnno 4.0 起这是唯一受支持的格式；v2 项目文件（`folders` / `labelFolders` / `"folder id"`）在加载时会被拒绝。旧文件可用脚本一次性转换：
+
+```bash
+python scripts/migrate_project_meta_v3.py path/to/project_meta.json --in-place
+```
+
 核心结构：
 
 ```text
+schemaVersion
 projectName
 workspacePath
-sceneGroups
-folders
+images
+labels
 views
+sceneGroups
 taxonomyClasses
 taxonomyAttributes
+classOrder
 ```
 
-### 6.2 folders
+### 6.2 images 与 labels
 
-`folders` 表示参与项目的图像目录。
+`images` 表示图像目录，`labels` 表示标注目录。
 
-重要字段：
+`images` 重要字段：
 
-- `Id`
+- `id`
 - `path`
 - `suffix`
 - `extension`
-- `files in sceneGroups`
-- `files Skipped`
-- `files total`
-- `image meta`
+- `filesInSceneGroups`
+- `filesSkipped`
+- `filesTotal`
+- `imageMeta`（`width`、`height`、`bands`、`dataType`）
+
+`labels` 重要字段：
+
+- `id`（`ls_1`、`ls_2`……，供 views 引用）
+- `name`
+- `path`
+- `format`
+- `readOnly`
 
 ### 6.3 sceneGroups
 
@@ -489,7 +506,9 @@ sceneGroups[stem][folderPath] = fileName
 核心字段：
 
 - `id`
-- `folder id`
+- `imageId`（引用 `images[].id`）
+- `labelSourceIds`（引用 `labels[].id`）
+- `editLabelSourceId`（编辑后写入的标注集）
 - `bands`
 - `renderMode`
 - `isMain`
