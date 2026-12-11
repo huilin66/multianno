@@ -157,16 +157,15 @@ export function ProjectMetaDashboard({ onClose }: ProjectMetaDashboardProps = {}
       <header className="shrink-0 border-b border-border px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span>{t('projectMeta.overview.label')}</span>
-              <span className="rounded bg-muted px-1.5 py-0.5 font-mono normal-case tracking-normal">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-xl font-semibold tracking-tight text-foreground" title={meta.projectName}>
+                {meta.projectName}
+              </h2>
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 {t('projectMeta.overview.schema')} v{meta.schemaVersion}
               </span>
             </div>
-            <h2 className="mt-1.5 truncate text-xl font-semibold tracking-tight text-foreground" title={meta.projectName}>
-              {meta.projectName}
-            </h2>
-            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
               <HardDrive className="size-3.5 shrink-0" />
               <span className="shrink-0">{t('projectMeta.overview.workspace')}:</span>
               <span className="min-w-0 truncate font-mono" title={metaWorkspacePath || t('projectMeta.overview.notConfigured')}>
