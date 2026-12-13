@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Filter,
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
@@ -11,11 +12,22 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
 import { getFileContent } from '../../api/client';
-import { useStore } from '../../store/useStore';
+import { useStore, type Annotation } from '../../store/useStore';
 import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
-import { getSecondaryLabelFolderPaths, useLabelFoldersIndex } from '../../hooks/useLabelFolderIndex';
+import {
+  getSecondaryLabelFolderPaths,
+  normalizeLabelFolderPath,
+  useLabelFoldersIndex,
+} from '../../hooks/useLabelFolderIndex';
+import {
+  matchesQuery,
+  queryToStatement,
+  SceneGroupQueryPanel,
+  type QueryGroup,
+} from './annotation/SceneGroupQuery';
 
 interface SceneGroupManagerProps {
   onClose?: () => void;
@@ -62,6 +74,8 @@ interface HistogramBin {
   end: number;
   count: number;
 }
+
+const EMPTY_OBJECT_INDEX: ReadonlyMap<string, Annotation[]> = new Map();
 
 const getBaseName = (value: string) => {
   const normalized = String(value || '').replace(/\\/g, '/');
@@ -328,23 +342,105 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     annotations,
     workspacePath,
     labelFolders,
+    taxonomyClasses,
+    taxonomyAttributes,
+    sceneGroupQuery,
+    sceneGroupQuerySources,
+    setSceneGroupQuery,
+    clearSceneGroupQuery,
     setCurrentStem,
     setActiveModule,
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'table'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'query' | 'table'>(
+    useStore.getState().sceneGroupQuery.children.length > 0 ? 'table' : 'overview',
+  );
   const [query, setQuery] = useState('');
   const [selectedStem, setSelectedStem] = useState<string | null>(currentStem || stems[0] || null);
   const [imageDataByStem, setImageDataByStem] = useState<Record<string, ImageFileData>>({});
   const [metadataLoading, setMetadataLoading] = useState(false);
   const [metadataProgress, setMetadataProgress] = useState({ current: 0, total: 0 });
   const metadataRequestRef = useRef(0);
+  const [queryIndexProgress, setQueryIndexProgress] = useState({ current: 0, total: 0 });
+  const queryIndexProgressTickRef = useRef(0);
+
+  const sourceOptions = useMemo(
+    () => Array.from(new Map(
+      [workspacePath, ...labelFolders]
+        .filter((path): path is string => Boolean(path?.trim()))
+        .map((path) => [normalizeLabelFolderPath(path), path] as const),
+    ).values()),
+    [labelFolders, workspacePath],
+  );
+  const selectedSources = useMemo(() => {
+    if (sceneGroupQuerySources.length === 0) return sourceOptions;
+    const valid = sceneGroupQuerySources.filter((path) => (
+      sourceOptions.some((option) => normalizeLabelFolderPath(option) === normalizeLabelFolderPath(path))
+    ));
+    return valid.length > 0 ? valid : sourceOptions;
+  }, [sceneGroupQuerySources, sourceOptions]);
+  const queryIncludesMain = selectedSources.some((path) => (
+    normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '')
+  ));
 
   const secondaryLabelFolderPaths = useMemo(
     () => getSecondaryLabelFolderPaths(labelFolders, workspacePath),
     [labelFolders, workspacePath],
   );
   const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems);
+
+  // The Scene Group Query evaluates only the label folders picked in its
+  // source scope, which supports one folder, switching folders, or a union of
+  // several folders.
+  const querySecondaryPaths = useMemo(
+    () => getSecondaryLabelFolderPaths(selectedSources, workspacePath),
+    [selectedSources, workspacePath],
+  );
+  const queryLabelFolderIndex = useLabelFoldersIndex(querySecondaryPaths, stems, (current, total) => {
+    queryIndexProgressTickRef.current += 1;
+    if (current < total && queryIndexProgressTickRef.current % 8 !== 0) return;
+    setQueryIndexProgress({ current, total });
+  });
+  const queryObjects = useMemo<ReadonlyMap<string, Annotation[]>>(() => {
+    if (!queryLabelFolderIndex.ready) return EMPTY_OBJECT_INDEX;
+    const merged = new Map<string, Annotation[]>();
+    if (queryIncludesMain) {
+      annotations.forEach((annotation) => {
+        const current = merged.get(annotation.stem) || [];
+        current.push(annotation);
+        merged.set(annotation.stem, current);
+      });
+    }
+    queryLabelFolderIndex.objects?.forEach((folderAnnotations, stem) => {
+      merged.set(stem, [...(merged.get(stem) || []), ...folderAnnotations]);
+    });
+    return merged;
+  }, [annotations, queryIncludesMain, queryLabelFolderIndex.objects, queryLabelFolderIndex.ready]);
+  const queryActive = sceneGroupQuery.children.length > 0;
+  const queryMatchedStems = useMemo(() => {
+    if (!queryActive) return null;
+    return new Set(stems.filter((stem) => (
+      matchesQuery(sceneGroupQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes)
+    )));
+  }, [queryActive, sceneGroupQuery, queryObjects, stems, taxonomyAttributes]);
+
+  const setQuerySources = (paths: string[]) => {
+    setSceneGroupQuery(sceneGroupQuery, paths);
+  };
+  const toggleQuerySource = (path: string) => {
+    const key = normalizeLabelFolderPath(path);
+    const isSelected = selectedSources.some((source) => normalizeLabelFolderPath(source) === key);
+    const next = isSelected
+      ? selectedSources.filter((source) => normalizeLabelFolderPath(source) !== key)
+      : [...selectedSources, path];
+    // Keep at least one source so a query always has label data to evaluate.
+    if (next.length === 0) return;
+    setQuerySources(next);
+  };
+  const applySceneGroupQuery = (nextQuery: QueryGroup) => {
+    setSceneGroupQuery(nextQuery, selectedSources);
+    setActiveTab('table');
+  };
 
   const annotationStatsByStem = useMemo(() => {
     const stats = new Map<string, { objects: number; tracks: Set<string> }>();
@@ -433,8 +529,9 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
 
   const filteredImageRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return imageTableRows;
     return imageTableRows.filter((row) => {
+      if (queryMatchedStems && !queryMatchedStems.has(row.sceneGroup)) return false;
+      if (!normalizedQuery) return true;
       const data = imageDataByStem[row.imageStem];
       const searchableText = [
         row.sceneGroup,
@@ -447,7 +544,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
       ].map((value) => String(value ?? '')).join(' ').toLowerCase();
       return searchableText.includes(normalizedQuery);
     });
-  }, [imageDataByStem, imageTableRows, query]);
+  }, [imageDataByStem, imageTableRows, query, queryMatchedStems]);
 
   useEffect(() => {
     if (currentStem && stems.includes(currentStem)) {
@@ -596,6 +693,12 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
               onClick={() => setActiveTab('overview')}
             />
             <SideNavItem
+              label={t('sceneGroupManager.sceneGroupQuery')}
+              icon={<Filter className="h-4 w-4" />}
+              active={activeTab === 'query'}
+              onClick={() => setActiveTab('query')}
+            />
+            <SideNavItem
               label={t('sceneGroupManager.sceneGroupTable')}
               icon={<Table2 className="h-4 w-4" />}
               active={activeTab === 'table'}
@@ -605,6 +708,23 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
           <div className="shrink-0 border-t border-border p-3">
             <p className="text-[10px] leading-4 text-muted-foreground">{t('sceneGroupManager.description')}</p>
             <div className="mt-2 flex flex-wrap gap-1.5"><StatusBadge tone="blue">{groupRows.length} {t('sceneGroupManager.groups')}</StatusBadge><StatusBadge>{totalImages} {t('sceneGroupManager.images')}</StatusBadge></div>
+            {queryActive && (
+              <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-500/30 dark:bg-blue-500/10">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-blue-700 dark:text-blue-300">
+                  <span className="min-w-0 truncate font-mono" title={queryToStatement(sceneGroupQuery)}>
+                    {queryToStatement(sceneGroupQuery)}
+                  </span>
+                  <span className="shrink-0 font-mono">{queryMatchedStems?.size ?? 0}/{stems.length}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearSceneGroupQuery}
+                  className="mt-1 text-[10px] font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                >
+                  {t('sceneGroupManager.clearQuery')}
+                </button>
+              </div>
+            )}
           </div>
         </SideNav>
 
@@ -646,6 +766,98 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                 </section>
               </div>
             </div>
+          ) : activeTab === 'query' ? (
+            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
+              <div className="shrink-0 border-b border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-black">{t('sceneGroupManager.sceneGroupQuery')}</h2>
+                    <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.queryHint')}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {queryActive && (
+                      <StatusBadge tone="blue">
+                        {queryMatchedStems?.size ?? 0}/{stems.length} {t('sceneGroupManager.groups')}
+                      </StatusBadge>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 dark:border-neutral-800 dark:bg-neutral-950/40">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                      {t('sceneGroupManager.labelSources')} · {selectedSources.length}/{sourceOptions.length}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Button size="xs" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => setQuerySources(sourceOptions)}>
+                        {t('sceneGroupManager.allSources')}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        className="h-6 px-1.5 text-[10px]"
+                        disabled={!workspacePath}
+                        onClick={() => workspacePath && setQuerySources([workspacePath])}
+                      >
+                        {t('sceneGroupManager.mainWorkspace')}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {sourceOptions.map((path) => {
+                      const checked = selectedSources.some((source) => (
+                        normalizeLabelFolderPath(source) === normalizeLabelFolderPath(path)
+                      ));
+                      const isMain = normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '');
+                      return (
+                        <label
+                          key={path}
+                          title={path}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors ${
+                            checked
+                              ? 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200'
+                              : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                          }`}
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => toggleQuerySource(path)}
+                            className="h-3.5 w-3.5"
+                          />
+                          <span className="max-w-[220px] truncate font-medium">
+                            {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 custom-scrollbar">
+                <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+                  {!queryLabelFolderIndex.ready && (
+                    <p className="mb-3 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {t('dataPreload.views.labelStatsLoading')}
+                      {queryIndexProgress.total > 0 && (
+                        <span className="font-mono">{queryIndexProgress.current}/{queryIndexProgress.total}</span>
+                      )}
+                    </p>
+                  )}
+                  <SceneGroupQueryPanel
+                    query={sceneGroupQuery}
+                    stems={stems}
+                    total={stems.length}
+                    matched={queryMatchedStems?.size ?? stems.length}
+                    objects={queryObjects}
+                    classes={taxonomyClasses}
+                    attributes={taxonomyAttributes}
+                    onApply={applySceneGroupQuery}
+                    disabled={!queryLabelFolderIndex.ready}
+                    sourceNotice={t('sceneGroupManager.querySourceNotice', { count: selectedSources.length })}
+                  />
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
               <div className="shrink-0 border-b border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
@@ -664,6 +876,20 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                     </Button>
                   </div>
                 </div>
+                {queryActive && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 dark:border-blue-500/30 dark:bg-blue-500/10">
+                    <Filter className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-300" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-blue-800 dark:text-blue-200" title={queryToStatement(sceneGroupQuery)}>
+                      {queryToStatement(sceneGroupQuery)}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-blue-600 dark:text-blue-300">
+                      {queryMatchedStems?.size ?? 0}/{stems.length}
+                    </span>
+                    <Button size="xs" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={clearSceneGroupQuery}>
+                      <X className="h-3 w-3" /> {t('sceneGroupManager.clearQuery')}
+                    </Button>
+                  </div>
+                )}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <div className="relative min-w-[220px] flex-1">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
@@ -677,7 +903,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                 {metadataLoading && metadataProgress.total > 0 && <p className="mt-3 flex items-center gap-2 text-[10px] text-neutral-500 dark:text-neutral-400"><Loader2 className="h-3.5 w-3.5 animate-spin" />{t('sceneGroupManager.loading')} <span className="font-mono">{metadataProgress.current}/{metadataProgress.total}</span></p>}
               </div>
               <div className="min-h-0 flex-1 overflow-auto p-5 custom-scrollbar">
-                {filteredImageRows.length === 0 ? <EmptyState>{query ? t('sceneGroupManager.noMatches') : t('sceneGroupManager.noImages')}</EmptyState> : <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[1240px] border-collapse text-left text-[11px]"><thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400"><tr><th className="whitespace-nowrap px-4 py-3 font-black">{t('sceneGroupManager.sceneGroup')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageName')}</th><th className="min-w-[190px] px-3 py-3 font-black">{t('sceneGroupManager.viewAndBands')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageWidth')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageHeight')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.latitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.longitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.altitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.heading')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.utc')}</th></tr></thead><tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">{filteredImageRows.map((row) => { const data = imageDataByStem[row.imageStem]; const metadata = data?.metadata || null; return <tr key={row.sceneGroup + '-' + row.imageName} onClick={() => setSelectedStem(row.sceneGroup)} onDoubleClick={() => openScene(row.sceneGroup)} className={selectedStem === row.sceneGroup ? 'cursor-pointer bg-blue-100/80 shadow-[inset_3px_0_0_#2563eb] transition-colors dark:bg-blue-950/50 dark:shadow-[inset_3px_0_0_#60a5fa]' : 'cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/20'} title={t('sceneGroupManager.tableRowHint')}><td className="max-w-[180px] truncate px-4 py-2.5 font-mono font-medium" title={row.sceneGroup}>{row.sceneGroup}</td><td className="max-w-[260px] truncate px-3 py-2.5 font-mono" title={row.imageName}>{row.imageName}</td><td className="px-3 py-2.5"><div className="space-y-1">{row.views.map((view) => <div key={view.viewId} className="whitespace-nowrap text-neutral-700 dark:text-neutral-200"><span>{view.viewLabel}</span><span className="ml-1 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">[{view.bands.length > 0 ? view.bands.join(', ') : '—'}]</span></div>)}</div></td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.width)}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.height)}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['latitude', 'lat']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['longitude', 'lon', 'lng']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['altitude', 'gps_altitude', 'elevation', 'height']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['heading', 'yaw', 'course']))}</td><td className="max-w-[210px] truncate px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300" title={formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}>{data?.error ? <span className="text-amber-600 dark:text-amber-300">{t('sceneGroupManager.loadFailed')}</span> : formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}</td></tr>; })}</tbody></table></div>}
+                {filteredImageRows.length === 0 ? <EmptyState>{query || queryActive ? t('sceneGroupManager.noMatches') : t('sceneGroupManager.noImages')}</EmptyState> : <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[1240px] border-collapse text-left text-[11px]"><thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400"><tr><th className="whitespace-nowrap px-4 py-3 font-black">{t('sceneGroupManager.sceneGroup')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageName')}</th><th className="min-w-[190px] px-3 py-3 font-black">{t('sceneGroupManager.viewAndBands')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageWidth')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.imageHeight')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.latitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.longitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.altitude')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.heading')}</th><th className="whitespace-nowrap px-3 py-3 font-black">{t('sceneGroupManager.utc')}</th></tr></thead><tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">{filteredImageRows.map((row) => { const data = imageDataByStem[row.imageStem]; const metadata = data?.metadata || null; return <tr key={row.sceneGroup + '-' + row.imageName} onClick={() => setSelectedStem(row.sceneGroup)} onDoubleClick={() => openScene(row.sceneGroup)} className={selectedStem === row.sceneGroup ? 'cursor-pointer bg-blue-100/80 shadow-[inset_3px_0_0_#2563eb] transition-colors dark:bg-blue-950/50 dark:shadow-[inset_3px_0_0_#60a5fa]' : 'cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/20'} title={t('sceneGroupManager.tableRowHint')}><td className="max-w-[180px] truncate px-4 py-2.5 font-mono font-medium" title={row.sceneGroup}>{row.sceneGroup}</td><td className="max-w-[260px] truncate px-3 py-2.5 font-mono" title={row.imageName}>{row.imageName}</td><td className="px-3 py-2.5"><div className="space-y-1">{row.views.map((view) => <div key={view.viewId} className="whitespace-nowrap text-neutral-700 dark:text-neutral-200"><span>{view.viewLabel}</span><span className="ml-1 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">[{view.bands.length > 0 ? view.bands.join(', ') : '—'}]</span></div>)}</div></td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.width)}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.height)}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['latitude', 'lat']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['longitude', 'lon', 'lng']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['altitude', 'gps_altitude', 'elevation', 'height']))}</td><td className="px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['heading', 'yaw', 'course']))}</td><td className="max-w-[210px] truncate px-3 py-2.5 font-mono text-neutral-600 dark:text-neutral-300" title={formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}>{data?.error ? <span className="text-amber-600 dark:text-amber-300">{t('sceneGroupManager.loadFailed')}</span> : formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}</td></tr>; })}</tbody></table></div>}
               </div>
             </div>
           )}

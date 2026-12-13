@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle2, Filter, RotateCcw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
 import type { Annotation } from '../../../store/useStore';
 import {
   getAnnotationAttributeEntries,
   type AnnotationAttributeDefinition,
 } from '../../../lib/annotationAttributeUtils';
 import { Button } from '../../ui/button';
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '../../ui/popover';
 
 type Rule = { id: string; field: string; op: string; value: string };
 type Constant = { id: string; kind: 'constant'; value: boolean };
@@ -593,12 +592,18 @@ interface Props {
   classes: { name: string }[];
   attributes: { name: string; options?: string[] }[];
   onApply: (query: QueryGroup) => void;
+  onCancel?: () => void;
+  /** Disable applying while the selected label sources are still loading. */
+  disabled?: boolean;
 }
 
-export function SceneGroupQuery({ query, stems, total, matched, objects, classes, attributes, onApply, sourceNotice }: Props) {
+/**
+ * The Scene Group query editor. It is rendered inline in the Scene Group
+ * Manager (not as a popover) so searching and filtering have a single home.
+ */
+export function SceneGroupQueryPanel({ query, stems, total, matched, objects, classes, attributes, onApply, onCancel, sourceNotice, disabled = false }: Props) {
   const { t } = useTranslation();
   const statementRef = useRef<HTMLTextAreaElement>(null);
-  const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState(() => queryToStatement(query));
   const [historyQueries, setHistoryQueries] = useState<string[]>([]);
   const [selectedQuickKey, setSelectedQuickKey] = useState<string | null>(null);
@@ -767,26 +772,10 @@ export function SceneGroupQuery({ query, stems, total, matched, objects, classes
       ].slice(0, 8));
     }
     onApply(parsed.query);
-    setOpen(false);
   };
 
-  return <Popover open={open} onOpenChange={next => {
-    if (next) {
-      setStatement(queryToStatement(query));
-      setSelectedQuickKey(null);
-      setSelectedHistoryStatement(null);
-    }
-    setOpen(next);
-  }}>
-    <PopoverTrigger aria-label={t('rightPanel.filterSceneGroups')} title={t('rightPanel.filterSceneGroups')}
-      className={'relative flex size-6 items-center justify-center rounded hover:bg-muted ' + (query.children.length ? 'text-primary' : 'text-muted-foreground')}>
-      <Filter className="size-3.5" />
-      {query.children.length > 0 && <span className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-primary" />}
-    </PopoverTrigger>
-    <PopoverContent align="end" onClick={event => event.stopPropagation()} className="w-[min(400px,calc(100vw-1rem))] max-h-[min(78vh,var(--available-height))] overflow-y-auto p-3.5">
-      <div className="flex items-center gap-2">
-        <PopoverTitle>{t('sceneQuery.title')}</PopoverTitle>
-      </div>
+  return (
+    <div className="space-y-3">
 
       <div className="grid grid-cols-2 gap-1.5">
         <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20">
@@ -922,11 +911,13 @@ export function SceneGroupQuery({ query, stems, total, matched, objects, classes
             setSelectedHistoryStatement(null);
           }}><RotateCcw className="size-3.5" />{t('rightPanel.sceneFilterReset')}</Button>
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="h-8" onClick={() => setOpen(false)}>{t('rightPanel.sceneFilterCancel')}</Button>
-            <Button size="sm" className="h-8" disabled={Boolean(parsed.error)} onClick={handleApply}>{t('rightPanel.sceneFilterApply')}</Button>
+            {onCancel && (
+              <Button size="sm" variant="outline" className="h-8" onClick={onCancel}>{t('rightPanel.sceneFilterCancel')}</Button>
+            )}
+            <Button size="sm" className="h-8" disabled={Boolean(parsed.error) || disabled} onClick={handleApply}>{t('rightPanel.sceneFilterApply')}</Button>
           </div>
         </div>
       </div>
-    </PopoverContent>
-  </Popover>;
+    </div>
+  );
 }

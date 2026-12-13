@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { ProjectMetaContract } from '../config/contract';
 import { AI_ENV_DEFAULTS, VLM_ENV_DEFAULTS } from '../config/env';
 import { ensureUniqueAnnotationIds } from '../lib/annotationIds';
+import type { QueryGroup } from '../components/modules/annotation/SceneGroupQuery';
 
 // Match Windows Explorer-style ordering for scene names such as 1, 2, 10, 11.
 export const naturalStringCompare = new Intl.Collator(undefined, {
@@ -20,6 +21,14 @@ const normalizeWorkspacePath = (path: string) => path.trim().replace(/[\\/]+$/, 
 const uniqueWorkspacePaths = (paths: string[]) => paths.filter((path, index, all) => (
   path.trim() && all.findIndex(other => normalizeWorkspacePath(other) === normalizeWorkspacePath(path)) === index
 ));
+
+/** Scene Group filter created in the Scene Group Manager and applied globally. */
+export const EMPTY_SCENE_GROUP_QUERY: QueryGroup = {
+  id: 'root',
+  scope: 'scene',
+  join: 'all',
+  children: [],
+};
 
 export interface FolderData {
   id: string;
@@ -268,6 +277,10 @@ export interface AppState {
   workspacePath: string | null;
   taxonomyLabelSource: string;
   labelFolders: string[];
+  /** Applied from the Scene Group Manager; filters the workspace scene list. */
+  sceneGroupQuery: QueryGroup;
+  /** Label folders the applied scene group query is evaluated against. */
+  sceneGroupQuerySources: string[];
   stems: string[];
   stemMetadata: Record<string, StemMetadata>; 
   sceneGroups: Record<string, Record<string, string>>;
@@ -352,6 +365,8 @@ export interface AppState {
   clearViews: () => void;
   setWorkspacePath: (path: string | null) => void;
   setTaxonomyLabelSource: (path: string) => void;
+  setSceneGroupQuery: (query: QueryGroup, sources: string[]) => void;
+  clearSceneGroupQuery: () => void;
   setStems: (stems: string[]) => void;
   updateStemMetadata: (stem: string, data: Partial<StemMetadata>) => void;
   setSceneGroups: (groups: Record<string, Record<string, string>>) => void;
@@ -425,6 +440,8 @@ export const useStore = create<AppState>()(
       workspacePath: null,
       taxonomyLabelSource: '',
       labelFolders: [],
+      sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
+      sceneGroupQuerySources: [],
       stems: [],
       stemMetadata: {}, 
       sceneGroups: {},
@@ -578,6 +595,8 @@ export const useStore = create<AppState>()(
           // The main workspace is the editable label set; reference label folders are read-only.
           workspacePath: meta.workspacePath || meta.activeWorkspacePath || mainViewLabelFolder || null,
           taxonomyLabelSource: '',
+          sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
+          sceneGroupQuerySources: [],
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,
@@ -633,6 +652,8 @@ export const useStore = create<AppState>()(
         views: [],              // 必须清空视图
         workspacePath: null,
         taxonomyLabelSource: '',
+        sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
+        sceneGroupQuerySources: [],
         labelFolders: [],
         stems: [],
         currentStem: null,      // 类型必须是 null 而不是 ''
@@ -707,6 +728,11 @@ export const useStore = create<AppState>()(
       clearViews: () => set({ views: [] }),
       setWorkspacePath: (path: string | null) => set({ workspacePath: path }),
       setTaxonomyLabelSource: (path) => set({ taxonomyLabelSource: path }),
+      setSceneGroupQuery: (query, sources) => set({ sceneGroupQuery: query, sceneGroupQuerySources: sources }),
+      clearSceneGroupQuery: () => set({
+        sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
+        sceneGroupQuerySources: [],
+      }),
       setStems: (stems) => set({ stems: [...stems].sort(naturalStringCompare) }),
       updateStemMetadata: (stem, data) => set((state) => ({
         stemMetadata: {

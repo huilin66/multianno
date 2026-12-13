@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../store/useStore';
-import { SceneGroupQuery, EMPTY_QUERY, matchesQuery, type QueryGroup } from './SceneGroupQuery';
+import { matchesQuery } from './SceneGroupQuery';
 import { Label } from '../../ui/label';
 import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
@@ -17,7 +17,7 @@ import { COLOR_MAPS } from '../../../config/colors';
 import { ObjectEditorForm } from './ObjectEditorForm'; // 🌟 引入新组件
 import { toast } from '../../../store/useToastStore';
 import { calculateAnnotationOverlap, getAnnotationOverlapBounds } from '../../../lib/annotationOverlap';
-import { getSecondaryLabelFolderPaths, useLabelFoldersIndex } from '../../../hooks/useLabelFolderIndex';
+import { getSecondaryLabelFolderPaths, normalizeLabelFolderPath, useLabelFoldersIndex } from '../../../hooks/useLabelFolderIndex';
 import type { Annotation } from '../../../store/useStore';
 
 const EMPTY_SCENE_OBJECTS = new Map<string, Annotation[]>();
@@ -205,14 +205,28 @@ export function RightPanel({
   const [sceneSearchOpen, setSceneSearchOpen] = React.useState(false);
   const [sceneSearchInput, setSceneSearchInput] = React.useState('');
   const [sceneSearchQuery, setSceneSearchQuery] = React.useState('');
-  const [sceneQuery, setSceneQuery] = React.useState<QueryGroup>(EMPTY_QUERY);
+  const sceneQuery = useStore(state => state.sceneGroupQuery);
+  const sceneQuerySources = useStore(state => state.sceneGroupQuerySources);
   const labelFolders = useStore(state => state.labelFolders);
   const activeWorkspace = useStore(state => state.workspacePath);
   const secondaryWorkspacePaths = React.useMemo(
     () => getSecondaryLabelFolderPaths(labelFolders, activeWorkspace),
     [activeWorkspace, labelFolders],
   );
-  const referenceIndex = useLabelFoldersIndex(secondaryWorkspacePaths, stems);
+  const sceneQueryActive = sceneQuery.children.length > 0;
+  // A query applied in the Scene Group Manager is evaluated only against the
+  // label folders selected there. Without a query the panel keeps showing the
+  // aggregate counts of every configured source.
+  const querySecondaryPaths = React.useMemo(() => {
+    if (!sceneQueryActive || sceneQuerySources.length === 0) return secondaryWorkspacePaths;
+    return getSecondaryLabelFolderPaths(sceneQuerySources, activeWorkspace);
+  }, [activeWorkspace, sceneQueryActive, sceneQuerySources, secondaryWorkspacePaths]);
+  const includeMainInQuery = !sceneQueryActive
+    || sceneQuerySources.length === 0
+    || sceneQuerySources.some((path) => (
+      normalizeLabelFolderPath(path) === normalizeLabelFolderPath(activeWorkspace || '')
+    ));
+  const referenceIndex = useLabelFoldersIndex(querySecondaryPaths, stems);
   const [nmsPanelOpen, setNmsPanelOpen] = React.useState(false);
   const [nmsMode, setNmsMode] = React.useState<'iou' | 'ios'>('ios');
   const [nmsThreshold, setNmsThreshold] = React.useState(80);
@@ -222,13 +236,14 @@ export function RightPanel({
   const [showHiddenObjects, setShowHiddenObjects] = React.useState(true);
   const sceneObjects = React.useMemo(() => {
     const index = new Map<string, import('../../../store/useStore').Annotation[]>();
+    if (!includeMainInQuery) return index;
     for (const annotation of annotations as import('../../../store/useStore').Annotation[]) {
       const group = index.get(annotation.stem);
       if (group) group.push(annotation);
       else index.set(annotation.stem, [annotation]);
     }
     return index;
-  }, [annotations]);
+  }, [annotations, includeMainInQuery]);
   const searchedStems = React.useMemo(() => {
     const query = sceneSearchQuery.trim().toLowerCase();
     return (stems as string[]).filter(stem => stem.toLowerCase().includes(query));
@@ -1620,19 +1635,6 @@ export function RightPanel({
                 </div>
               )}
               {labelFolders.length > 0 && !queryReady && <span className="text-[10px]">{t('dataPreload.views.labelStatsLoading')}</span>}
-              <SceneGroupQuery
-                query={sceneQuery}
-                stems={queryStems}
-                total={stems.length}
-                matched={filteredSceneStems.length}
-                objects={queryObjects}
-                classes={sortedClasses}
-                attributes={taxonomyAttributes}
-                onApply={(query) => {
-                  setSceneQuery(query);
-                  setExpanded(previous => ({ ...previous, scenes: true }));
-                }}
-              />
               <button
                 type="button"
                 aria-label={t('menu.sceneGroupManager')}
