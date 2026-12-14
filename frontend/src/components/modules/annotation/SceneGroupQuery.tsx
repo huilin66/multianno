@@ -778,8 +778,8 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
     <div className="space-y-3">
 
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20">
-          <div className="border-b px-2 py-1 text-[10px] font-semibold text-muted-foreground">{t('sceneQuery.quick')}</div>
+        <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md bg-neutral-50/70 dark:bg-neutral-900/50">
+          <div className="border-b border-neutral-200/60 px-2 py-1 text-[10px] dark:border-neutral-800/60 font-semibold text-muted-foreground">{t('sceneQuery.quick')}</div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1 custom-scrollbar">
             {quickQueries.map(item => (
               <button key={item.key} type="button"
@@ -794,8 +794,8 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
           </div>
           {renderQueryPreview(selectedQuick?.statement ?? null)}
         </div>
-        <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20">
-          <div className="border-b px-2 py-1 text-[10px] font-semibold text-muted-foreground">{t('sceneQuery.history')}</div>
+        <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md bg-neutral-50/70 dark:bg-neutral-900/50">
+          <div className="border-b border-neutral-200/60 px-2 py-1 text-[10px] dark:border-neutral-800/60 font-semibold text-muted-foreground">{t('sceneQuery.history')}</div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1 custom-scrollbar">
             {historyQueries.length > 0 ? historyQueries.map(item => (
               <button key={item} type="button"
@@ -816,8 +816,8 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
 
       <div className="space-y-1.5">
         <div className="grid grid-cols-2 gap-1.5">
-          <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20">
-            <div className="border-b px-2 py-1 text-[10px] font-semibold text-muted-foreground">{t('sceneQuery.fieldList')}</div>
+          <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md bg-neutral-50/70 dark:bg-neutral-900/50">
+            <div className="border-b border-neutral-200/60 px-2 py-1 text-[10px] dark:border-neutral-800/60 font-semibold text-muted-foreground">{t('sceneQuery.fieldList')}</div>
             <div className="min-h-0 flex-1 overflow-y-auto p-1 custom-scrollbar">
               {fields.map(field => (
                 <button
@@ -833,8 +833,8 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
               ))}
             </div>
           </div>
-          <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20">
-            <div className="border-b px-2 py-1 text-[10px] font-semibold text-muted-foreground">{t('sceneQuery.valueList')}</div>
+          <div className="flex h-[140px] min-w-0 flex-col overflow-hidden rounded-md bg-neutral-50/70 dark:bg-neutral-900/50">
+            <div className="border-b border-neutral-200/60 px-2 py-1 text-[10px] dark:border-neutral-800/60 font-semibold text-muted-foreground">{t('sceneQuery.valueList')}</div>
             <div className="min-h-0 flex-1 overflow-y-auto p-1 custom-scrollbar">
               {assistantValues.tooMany ? (
                 <div className="px-1.5 py-2 text-[10px] text-muted-foreground">
@@ -856,7 +856,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
             </div>
           </div>
         </div>
-        <div className="flex flex-nowrap gap-1 overflow-x-auto rounded-md border bg-muted/20 p-1 custom-scrollbar">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto rounded-md bg-neutral-50/70 dark:bg-neutral-900/50 p-1 custom-scrollbar">
           {assistantOperators.map(operator => (
             <button
               key={operator}
@@ -881,7 +881,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
           spellCheck={false}
           aria-invalid={Boolean(parsed.error)}
           placeholder={t('sceneQuery.statementPlaceholder')}
-          className={`min-h-24 w-full resize-y rounded-md border bg-background px-2.5 py-2 font-mono text-xs leading-5 outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ${parsed.error ? 'border-destructive/70' : 'border-input'}`}
+          className={`min-h-20 w-full resize-y rounded-md border bg-background px-2.5 py-2 font-mono text-xs leading-5 outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ${parsed.error ? 'border-destructive/70' : 'border-input'}`}
         />
       </div>
 
@@ -903,7 +903,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
         </span>
       </div>
 
-      <div className="sticky bottom-0 z-10 space-y-2 border-t bg-popover pt-2">
+      <div className="space-y-2 border-t border-neutral-200/70 pt-2 dark:border-neutral-800/70">
         <div className="flex items-center justify-between gap-2">
           <Button size="sm" variant="ghost" className="h-8 px-1.5" onClick={() => {
             updateStatement('TRUE');
