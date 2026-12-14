@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Check,
   Filter,
-  Image as ImageIcon,
-  Layers,
   LayoutDashboard,
   Loader2,
   RefreshCw,
@@ -149,20 +146,15 @@ const readFirstMetaValue = (meta: ImageMetaRecord | null, keys: string[]) => {
 };
 
 function SummaryMetric({
-  icon: Icon,
   label,
   value,
 }: {
-  icon: React.ElementType;
   label: string;
   value: number | string;
 }) {
   return (
     <div className="min-w-0 px-4 py-3">
-      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        <Icon className="h-3.5 w-3.5" />
-        <span className="truncate">{label}</span>
-      </div>
+      <div className="truncate text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{label}</div>
       <div className="mt-1 font-mono text-lg font-semibold leading-5 text-neutral-900 dark:text-neutral-100">
         {value}
       </div>
@@ -241,10 +233,6 @@ function ImageShapeDistributionChart({
 
   return (
     <div className="mt-4 min-w-0 rounded-md bg-neutral-50/60 p-3 dark:bg-neutral-950/40">
-      <div className="mb-1 flex items-center justify-between gap-3 text-[10px] text-neutral-500 dark:text-neutral-400">
-        <span>{scatterHint}</span>
-        <span className="shrink-0 font-mono">{unknownCount > 0 ? `${unknownCount} ${unknownLabel}` : `${points.reduce((sum, point) => sum + point.imageCount, 0)} ${imagesLabel}`}</span>
-      </div>
       <div className="overflow-x-auto">
         <svg viewBox={`0 0 ${plot.totalWidth} ${plot.totalHeight}`} className="h-[360px] min-w-[720px] w-full" role="img" aria-label={scatterHint}>
           <text x={plot.left + plot.width / 2} y="16" textAnchor="middle" fontSize="11" fill="currentColor" className="font-semibold text-neutral-600 dark:text-neutral-300">{widthHistogramLabel}</text>
@@ -721,28 +709,21 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
               <div className="flex shrink-0 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.overview')}</h2>
-                  <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.description')}</p>
                 </div>
                 <Button variant="ghost" size="xs" onClick={() => setActiveTab('table')}>
-                  <Table2 className="h-3 w-3" />{t('sceneGroupManager.sceneGroupTable')}
+                  {t('sceneGroupManager.sceneGroupTable')}
                 </Button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
                 <div className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 md:grid-cols-4 md:divide-x md:divide-y-0">
-                  <SummaryMetric icon={Layers} label={t('sceneGroupManager.groups')} value={groupRows.length} />
-                  <SummaryMetric icon={Layers} label={t('sceneGroupManager.views')} value={views.length} />
-                  <SummaryMetric icon={ImageIcon} label={t('sceneGroupManager.images')} value={totalImages} />
-                  <SummaryMetric icon={Check} label={t('sceneGroupManager.withAnnotations')} value={groupsWithAnnotations} />
+                  <SummaryMetric label={t('sceneGroupManager.groups')} value={groupRows.length} />
+                  <SummaryMetric label={t('sceneGroupManager.views')} value={views.length} />
+                  <SummaryMetric label={t('sceneGroupManager.images')} value={totalImages} />
+                  <SummaryMetric label={t('sceneGroupManager.withAnnotations')} value={groupsWithAnnotations} />
                 </div>
                 <section className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-[13px] font-semibold">{t('sceneGroupManager.shapeDistribution')}</h3>
-                      <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.shapeDistributionHint')}</p>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-                      {shapeChartData.points.reduce((sum, point) => sum + point.imageCount, 0)}/{totalImages} {t('sceneGroupManager.images')}
-                    </span>
+                    <h3 className="text-[13px] font-semibold">{t('sceneGroupManager.shapeDistribution')}</h3>
                   </div>
                   <ImageShapeDistributionChart
                     points={shapeChartData.points}
@@ -767,13 +748,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.sceneGroupQuery')}</h2>
-                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.queryHint')}</p>
                   </div>
-                  {queryActive && (
-                    <span className="shrink-0 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-                      {queryMatchedStems?.size ?? 0}/{stems.length} {t('sceneGroupManager.groups')}
-                    </span>
-                  )}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
@@ -797,27 +772,12 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                             : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
                         }`}
                       >
-                        {checked && <Check className="h-3 w-3" />}
                         <span className="max-w-[220px] truncate">
                           {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
                         </span>
                       </button>
                     );
                   })}
-                  <div className="ml-auto flex items-center gap-1">
-                    <Button size="xs" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => setQuerySources(sourceOptions)}>
-                      {t('sceneGroupManager.allSources')}
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      className="h-6 px-1.5 text-[10px]"
-                      disabled={!workspacePath}
-                      onClick={() => workspacePath && setQuerySources([workspacePath])}
-                    >
-                      {t('sceneGroupManager.mainWorkspace')}
-                    </Button>
-                  </div>
                 </div>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
@@ -834,14 +794,11 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                   <SceneGroupQueryPanel
                     query={sceneGroupQuery}
                     stems={stems}
-                    total={stems.length}
-                    matched={queryMatchedStems?.size ?? stems.length}
                     objects={queryObjects}
                     classes={taxonomyClasses}
                     attributes={taxonomyAttributes}
                     onApply={applySceneGroupQuery}
                     disabled={!queryLabelFolderIndex.ready}
-                    sourceNotice={t('sceneGroupManager.querySourceNotice', { count: selectedSources.length })}
                   />
                 </div>
               </div>
@@ -852,21 +809,22 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.sceneGroupTable')}</h2>
-                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">{t('sceneGroupManager.tableHint')}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-                      {metadataLoading ? `${metadataProgress.current}/${metadataProgress.total}` : `${metadataCount}/${metadataTargetCount}`} {t('sceneGroupManager.metadataRecords')}
-                    </span>
-                    <Button variant="ghost" size="xs" onClick={() => void loadMetadata()} disabled={metadataLoading} title={t('sceneGroupManager.refreshMetadata')}>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => void loadMetadata()}
+                      disabled={metadataLoading}
+                      title={t('sceneGroupManager.refreshMetadata')}
+                      aria-label={t('sceneGroupManager.refreshMetadata')}
+                    >
                       <RefreshCw className={metadataLoading ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} />
-                      {t('sceneGroupManager.refreshMetadata')}
                     </Button>
                   </div>
                 </div>
                 {queryActive && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-blue-50/70 px-2 py-1 text-[10px] dark:bg-blue-500/10">
-                    <Filter className="h-3 w-3 shrink-0 text-blue-600 dark:text-blue-300" />
                     <span className="min-w-0 flex-1 truncate font-mono text-blue-800 dark:text-blue-200" title={queryToStatement(sceneGroupQuery)}>
                       {queryToStatement(sceneGroupQuery)}
                     </span>
@@ -878,7 +836,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                       onClick={clearSceneGroupQuery}
                       className="inline-flex shrink-0 items-center gap-0.5 font-medium text-blue-700 hover:underline dark:text-blue-300"
                     >
-                      <X className="h-3 w-3" /> {t('sceneGroupManager.clearQuery')}
+                      {t('sceneGroupManager.clearQuery')}
                     </button>
                   </div>
                 )}

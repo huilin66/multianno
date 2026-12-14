@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
 import type { Annotation } from '../../../store/useStore';
 import {
   getAnnotationAttributeEntries,
@@ -585,9 +584,6 @@ interface QueryField {
 interface Props {
   query: QueryGroup;
   stems: string[];
-  total: number;
-  matched: number;
-  sourceNotice?: string;
   objects: ReadonlyMap<string, readonly Annotation[]>;
   classes: { name: string }[];
   attributes: { name: string; options?: string[] }[];
@@ -601,7 +597,7 @@ interface Props {
  * The Scene Group query editor. It is rendered inline in the Scene Group
  * Manager (not as a popover) so searching and filtering have a single home.
  */
-export function SceneGroupQueryPanel({ query, stems, total, matched, objects, classes, attributes, onApply, onCancel, sourceNotice, disabled = false }: Props) {
+export function SceneGroupQueryPanel({ query, stems, objects, classes, attributes, onApply, onCancel, disabled = false }: Props) {
   const { t } = useTranslation();
   const statementRef = useRef<HTMLTextAreaElement>(null);
   const [statement, setStatement] = useState(() => queryToStatement(query));
@@ -694,9 +690,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
 
   const selectedQuick = quickQueries.find(item => item.key === selectedQuickKey);
   const renderQueryPreview = (candidate: string | null) => {
-    if (!candidate) {
-      return <div className="min-h-9 border-t px-2 py-1.5 text-[10px] text-muted-foreground">—</div>;
-    }
+    if (!candidate) return null;
     const result = previewQuery(candidate);
     return (
       <div className="min-h-9 border-t px-2 py-1.5 text-[10px]">
@@ -806,9 +800,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
                 }} onDoubleClick={() => updateStatement(item)}>
                 {item}
               </button>
-            )) : (
-              <span className="block px-1 py-2 text-[10px] text-muted-foreground">—</span>
-            )}
+            )) : null}
           </div>
           {renderQueryPreview(selectedHistoryStatement)}
         </div>
@@ -872,9 +864,10 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="scene-group-query-statement" className="text-xs font-semibold">{t('sceneQuery.statement')}</label>
+        <label htmlFor="scene-group-query-statement" className="sr-only">{t('sceneQuery.statement')}</label>
         <textarea
           id="scene-group-query-statement"
+          aria-label={t('sceneQuery.statement')}
           ref={statementRef}
           value={statement}
           onChange={event => setStatement(event.target.value)}
@@ -885,22 +878,10 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-xs">
-        {parsed.error ? (
-          <span aria-live="polite" className="flex min-w-0 items-center gap-1.5 text-destructive">
-            <AlertCircle className="size-3.5 shrink-0" />
-            <span className="truncate">{t('sceneQuery.parseError', { message: parsed.error })}</span>
-          </span>
-        ) : (
-          <span aria-live="polite" className="flex min-w-0 items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="size-3.5 shrink-0" />
-            {t('sceneQuery.valid')} · {t('sceneQuery.preview', { count: preview ?? 0 })}
-          </span>
-        )}
-        <span className="shrink-0 text-muted-foreground" title={sourceNotice}>
-          {t('sceneQuery.applied', { count: matched, total })}
-          {sourceNotice && <span className="block text-[10px]">{sourceNotice}</span>}
-        </span>
+      <div aria-live="polite" className={`text-[11px] ${parsed.error ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'}`}>
+        {parsed.error
+          ? t('sceneQuery.parseError', { message: parsed.error })
+          : `${t('sceneQuery.valid')} · ${t('sceneQuery.preview', { count: preview ?? 0 })}`}
       </div>
 
       <div className="space-y-2 border-t border-neutral-200/70 pt-2 dark:border-neutral-800/70">
@@ -909,7 +890,7 @@ export function SceneGroupQueryPanel({ query, stems, total, matched, objects, cl
             updateStatement('TRUE');
             setSelectedQuickKey(null);
             setSelectedHistoryStatement(null);
-          }}><RotateCcw className="size-3.5" />{t('rightPanel.sceneFilterReset')}</Button>
+          }}>{t('rightPanel.sceneFilterReset')}</Button>
           <div className="flex gap-1.5">
             {onCancel && (
               <Button size="sm" variant="outline" className="h-8" onClick={onCancel}>{t('rightPanel.sceneFilterCancel')}</Button>
