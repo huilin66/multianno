@@ -1362,6 +1362,7 @@
   },
   "sceneQuery": {
     "title": "场景组查询",
+    "source": "标签源",
     "quick": "快捷查询",
     "quickHint": "点击后生成查询语句",
     "statement": "查询语句",
@@ -1893,6 +1894,8 @@
     "mainWorkspace": "主工作区",
     "querySourceNotice": "基于 {{count}} 个标签源",
     "clearQuery": "清除查询",
+    "matchAnySource": "任一标签源",
+    "matchAllSources": "所有标签源",
     "reload": "重新加载",
     "sceneGroupTable": "表格",
     "overviewHint": "双击场景组即可在主工作区打开。",

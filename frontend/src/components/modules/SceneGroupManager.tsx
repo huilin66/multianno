@@ -13,10 +13,11 @@ import {
   useLabelFoldersIndex,
 } from '../../hooks/useLabelFolderIndex';
 import {
-  matchesQuery,
+  matchesQueryWithSources,
   queryToStatement,
   SceneGroupQueryPanel,
   type QueryGroup,
+  type SceneGroupMatchMode,
 } from './annotation/SceneGroupQuery';
 
 interface SceneGroupManagerProps {
@@ -304,6 +305,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     taxonomyAttributes,
     sceneGroupQuery,
     sceneGroupQuerySources,
+    sceneGroupQueryMatchMode,
     setSceneGroupQuery,
     clearSceneGroupQuery,
     setCurrentStem,
@@ -358,9 +360,10 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     if (!queryLabelFolderIndex.ready) return EMPTY_OBJECT_INDEX;
     const merged = new Map<string, Annotation[]>();
     if (annotationScopeActive && queryIncludesMain) {
+      const mainSourcePath = workspacePath || 'workspace';
       annotations.forEach((annotation) => {
         const current = merged.get(annotation.stem) || [];
-        current.push(annotation);
+        current.push({ ...annotation, sourcePath: annotation.sourcePath || mainSourcePath });
         merged.set(annotation.stem, current);
       });
     }
@@ -368,17 +371,27 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
       merged.set(stem, [...(merged.get(stem) || []), ...folderAnnotations]);
     });
     return merged;
-  }, [annotationScopeActive, annotations, queryIncludesMain, queryLabelFolderIndex.objects, queryLabelFolderIndex.ready]);
+  }, [annotationScopeActive, annotations, queryIncludesMain, queryLabelFolderIndex.objects, queryLabelFolderIndex.ready, workspacePath]);
   const queryActive = sceneGroupQuery.children.length > 0;
   const queryMatchedStems = useMemo(() => {
     if (!queryActive) return null;
     return new Set(stems.filter((stem) => (
-      matchesQuery(sceneGroupQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes)
+      matchesQueryWithSources(
+        sceneGroupQuery,
+        stem,
+        queryObjects.get(stem) ?? [],
+        selectedSources,
+        sceneGroupQueryMatchMode,
+        taxonomyAttributes,
+      )
     )));
-  }, [queryActive, sceneGroupQuery, queryObjects, stems, taxonomyAttributes]);
+  }, [queryActive, sceneGroupQuery, queryObjects, selectedSources, sceneGroupQueryMatchMode, stems, taxonomyAttributes]);
 
   const setQuerySources = (paths: string[]) => {
-    setSceneGroupQuery(sceneGroupQuery, paths);
+    setSceneGroupQuery(sceneGroupQuery, paths, sceneGroupQueryMatchMode);
+  };
+  const setMatchMode = (matchMode: SceneGroupMatchMode) => {
+    setSceneGroupQuery(sceneGroupQuery, selectedSources, matchMode);
   };
   const toggleQuerySource = (path: string) => {
     const key = normalizeLabelFolderPath(path);
@@ -391,7 +404,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     setQuerySources(next);
   };
   const applySceneGroupQuery = (nextQuery: QueryGroup) => {
-    setSceneGroupQuery(nextQuery, selectedSources);
+    setSceneGroupQuery(nextQuery, selectedSources, sceneGroupQueryMatchMode);
     setActiveTab('table');
   };
 
@@ -702,11 +715,33 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                       </button>
                     );
                   })}
+                  <div className="ml-auto flex items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700">
+                    {(['any', 'all'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={sceneGroupQueryMatchMode === mode}
+                        onClick={() => setMatchMode(mode)}
+                        className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          sceneGroupQueryMatchMode === mode
+                            ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                            : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                        }`}
+                      >
+                        {mode === 'any' ? t('sceneGroupManager.matchAnySource') : t('sceneGroupManager.matchAllSources')}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {queryActive && (
                   <div className="mt-2 flex items-center gap-2 border-t border-neutral-100 pt-2 text-[10px] dark:border-neutral-800/60">
                     <span className="min-w-0 flex-1 truncate font-mono text-neutral-600 dark:text-neutral-300" title={queryToStatement(sceneGroupQuery)}>
                       {queryToStatement(sceneGroupQuery)}
+                    </span>
+                    <span className="shrink-0 text-neutral-500 dark:text-neutral-400">
+                      {sceneGroupQueryMatchMode === 'all'
+                        ? t('sceneGroupManager.matchAllSources')
+                        : t('sceneGroupManager.matchAnySource')}
                     </span>
                     <span className="shrink-0 font-mono text-neutral-500 dark:text-neutral-400">
                       {queryMatchedStems?.size ?? 0}/{stems.length}
@@ -728,6 +763,15 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
                   objects={queryObjects}
                   classes={taxonomyClasses}
                   attributes={taxonomyAttributes}
+                  sources={selectedSources}
+                  evaluate={(candidate, stem) => matchesQueryWithSources(
+                    candidate,
+                    stem,
+                    queryObjects.get(stem) ?? [],
+                    selectedSources,
+                    sceneGroupQueryMatchMode,
+                    taxonomyAttributes,
+                  )}
                   onApply={applySceneGroupQuery}
                   disabled={!queryLabelFolderIndex.ready}
                 />

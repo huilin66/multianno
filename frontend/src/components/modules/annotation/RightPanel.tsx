@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../store/useStore';
-import { matchesQuery } from './SceneGroupQuery';
+import { matchesQueryWithSources } from './SceneGroupQuery';
 import { Label } from '../../ui/label';
 import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
@@ -207,6 +207,7 @@ export function RightPanel({
   const [sceneSearchQuery, setSceneSearchQuery] = React.useState('');
   const sceneQuery = useStore(state => state.sceneGroupQuery);
   const sceneQuerySources = useStore(state => state.sceneGroupQuerySources);
+  const sceneGroupQueryMatchMode = useStore(state => state.sceneGroupQueryMatchMode);
   const labelFolders = useStore(state => state.labelFolders);
   const activeWorkspace = useStore(state => state.workspacePath);
   const secondaryWorkspacePaths = React.useMemo(
@@ -237,13 +238,15 @@ export function RightPanel({
   const sceneObjects = React.useMemo(() => {
     const index = new Map<string, import('../../../store/useStore').Annotation[]>();
     if (!includeMainInQuery) return index;
+    const mainSourcePath = activeWorkspace || 'workspace';
     for (const annotation of annotations as import('../../../store/useStore').Annotation[]) {
-      const group = index.get(annotation.stem);
-      if (group) group.push(annotation);
-      else index.set(annotation.stem, [annotation]);
+      const tagged = { ...annotation, sourcePath: annotation.sourcePath || mainSourcePath };
+      const group = index.get(tagged.stem);
+      if (group) group.push(tagged);
+      else index.set(tagged.stem, [tagged]);
     }
     return index;
-  }, [annotations, includeMainInQuery]);
+  }, [activeWorkspace, annotations, includeMainInQuery]);
   const searchedStems = React.useMemo(() => {
     const query = sceneSearchQuery.trim().toLowerCase();
     return (stems as string[]).filter(stem => stem.toLowerCase().includes(query));
@@ -265,8 +268,15 @@ export function RightPanel({
   }, [queryReady, searchedStems]);
   const filteredSceneStems = React.useMemo(
     () => (sceneQuery.children.length ? queryStems : searchedStems)
-      .filter(stem => matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes)),
-    [searchedStems, queryStems, sceneQuery, queryObjects, taxonomyAttributes],
+      .filter(stem => matchesQueryWithSources(
+        sceneQuery,
+        stem,
+        queryObjects.get(stem) ?? [],
+        sceneQuerySources,
+        sceneGroupQueryMatchMode,
+        taxonomyAttributes,
+      )),
+    [searchedStems, queryStems, sceneQuery, sceneQuerySources, sceneGroupQueryMatchMode, queryObjects, taxonomyAttributes],
   );
   const sceneFilterActive = sceneQuery.children.length > 0;
   const sceneSubsetActive = sceneFilterActive || Boolean(sceneSearchQuery.trim());
@@ -313,7 +323,14 @@ export function RightPanel({
 
     const normalizedQuery = query.toLowerCase();
     const candidates = (stems as string[]).filter(stem =>
-      matchesQuery(sceneQuery, stem, queryObjects.get(stem) ?? [], taxonomyAttributes));
+      matchesQueryWithSources(
+        sceneQuery,
+        stem,
+        queryObjects.get(stem) ?? [],
+        sceneQuerySources,
+        sceneGroupQueryMatchMode,
+        taxonomyAttributes,
+      ));
     const exactMatch = candidates.find(stem => stem.toLowerCase() === normalizedQuery);
     const firstMatch = exactMatch || candidates.find(stem => stem.toLowerCase().includes(normalizedQuery));
     if (firstMatch) {

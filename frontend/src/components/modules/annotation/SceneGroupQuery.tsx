@@ -24,8 +24,22 @@ export const EMPTY_QUERY: QueryGroup = { id: 'root', scope: 'scene', join: 'all'
 
 const TRUE_FIELD = '__true';
 const FALSE_FIELD = '__false';
-const OBJECT_FIELDS = new Set(['class', 'shape', 'track', 'group', 'text', 'difficult']);
+const OBJECT_FIELDS = new Set(['class', 'shape', 'track', 'group', 'text', 'difficult', 'source']);
 const SCENE_FIELDS = new Set(['name', 'count']);
+
+const getBaseName = (value: string) => {
+  const normalized = String(value || '').replace(/\\/g, '/');
+  return normalized.split('/').pop() || normalized;
+};
+
+const normalizeSourceKey = (value: string) => String(value || '').trim().replace(/[\\/]+$/, '').toLowerCase();
+
+const getSourceCandidates = (sourcePath?: string) => {
+  if (!sourcePath) return [];
+  return Array.from(new Set([sourcePath, getBaseName(sourcePath)]))
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+};
 
 const makeId = (prefix: string) => (
   globalThis.crypto?.randomUUID?.()
@@ -72,6 +86,7 @@ function getRawFieldValue(
   if (field === 'group') return object?.group_id;
   if (field === 'text') return object?.text;
   if (field === 'difficult') return object?.difficult;
+  if (field === 'source') return object?.sourcePath;
   if (field.startsWith('attr:') && object) {
     return getAnnotationAttributeEntries(object, false, taxonomyAttributes)
       .find(([name]) => name.trim().toLowerCase() === field.slice(5).trim().toLowerCase())?.[1];
@@ -88,6 +103,26 @@ function evaluateRule(
 ) {
   if (rule.field === TRUE_FIELD) return true;
   if (rule.field === FALSE_FIELD) return false;
+
+  if (rule.field === 'source') {
+    // Match either the full label folder path or its basename so both
+    // SOURCE = 'label_yolo_review' and a full path work.
+    const candidates = getSourceCandidates(object?.sourcePath);
+    const target = rule.value.trim().toLowerCase();
+    const targetList = target.split(',').map((value) => value.trim()).filter(Boolean);
+    switch (rule.op) {
+      case 'missing': return candidates.length === 0;
+      case 'present': return candidates.length > 0;
+      case 'contains': return candidates.some((value) => value.includes(target));
+      case 'prefix': return candidates.some((value) => value.startsWith(target));
+      case 'suffix': return candidates.some((value) => value.endsWith(target));
+      case 'eq': return candidates.some((value) => value === target);
+      case 'ne': return !candidates.some((value) => value === target);
+      case 'in': return candidates.some((value) => targetList.includes(value));
+      case 'not_in': return !candidates.some((value) => targetList.includes(value));
+      default: return false;
+    }
+  }
 
   const actual = String(getRawFieldValue(rule.field, stem, objects, object, taxonomyAttributes) ?? '').trim().toLowerCase();
   const target = rule.value.trim().toLowerCase();
@@ -151,6 +186,35 @@ export function matchesQuery(
   }
 
   return group.children.length === 0 || evaluate(group);
+}
+
+export type SceneGroupMatchMode = 'any' | 'all';
+
+/**
+ * Evaluate a scene query against one or more label folders.
+ *
+ * `any` merges the annotations of every selected source (union semantics).
+ * `all` runs the same statement against each source independently and only
+ * keeps scenes where every source matches.
+ */
+export function matchesQueryWithSources(
+  query: QueryGroup,
+  stem: string,
+  objects: readonly Annotation[],
+  sources: readonly string[],
+  matchMode: SceneGroupMatchMode,
+  taxonomyAttributes: AnnotationAttributeDefinition[] = [],
+): boolean {
+  if (matchMode !== 'all' || sources.length <= 1) {
+    return matchesQuery(query, stem, objects, taxonomyAttributes);
+  }
+  return sources.every((source) => {
+    const sourceKey = normalizeSourceKey(source);
+    const sourceObjects = objects.filter((annotation) => (
+      annotation.sourcePath && normalizeSourceKey(annotation.sourcePath) === sourceKey
+    ));
+    return matchesQuery(query, stem, sourceObjects, taxonomyAttributes);
+  });
 }
 
 class QueryParseError extends Error {
@@ -272,6 +336,9 @@ const normalizeField = (raw: string) => {
     GROUP_ID: 'group',
     TEXT: 'text',
     DIFFICULT: 'difficult',
+    SOURCE: 'source',
+    LABEL_SOURCE: 'source',
+    LABEL_DIR: 'source',
   };
   return aliases[field];
 };
@@ -543,7 +610,7 @@ function formatRule(rule: Rule): string {
   if (rule.field === FALSE_FIELD) return 'FALSE';
   const field = rule.field.startsWith('attr:')
     ? `ATTRIBUTE(${quote(rule.field.slice(5))})`
-    : ({ name: 'NAME', count: 'COUNT', class: 'CLASS', shape: 'SHAPE', track: 'TRACK_ID', group: 'GROUP_ID', text: 'TEXT', difficult: 'DIFFICULT' } as Record<string, string>)[rule.field] ?? rule.field.toUpperCase();
+    : ({ name: 'NAME', count: 'COUNT', class: 'CLASS', shape: 'SHAPE', track: 'TRACK_ID', group: 'GROUP_ID', text: 'TEXT', difficult: 'DIFFICULT', source: 'SOURCE' } as Record<string, string>)[rule.field] ?? rule.field.toUpperCase();
   if (rule.op === 'missing') return `${field} IS NULL`;
   if (rule.op === 'present') return `${field} IS NOT NULL`;
   if (rule.op === 'contains') return `${field} LIKE ${quote(`%${rule.value}%`)}`;
@@ -587,6 +654,10 @@ interface Props {
   objects: ReadonlyMap<string, readonly Annotation[]>;
   classes: { name: string }[];
   attributes: { name: string; options?: string[] }[];
+  /** Selected label folder paths, used by the SOURCE field helper. */
+  sources?: string[];
+  /** Custom scene matcher (for example per-source "all" mode). */
+  evaluate?: (query: QueryGroup, stem: string) => boolean;
   onApply: (query: QueryGroup) => void;
   onCancel?: () => void;
   /** Disable applying while the selected label sources are still loading. */
@@ -597,7 +668,7 @@ interface Props {
  * The Scene Group query editor. It is rendered inline in the Scene Group
  * Manager (not as a popover) so searching and filtering have a single home.
  */
-export function SceneGroupQueryPanel({ query, stems, objects, classes, attributes, onApply, onCancel, disabled = false }: Props) {
+export function SceneGroupQueryPanel({ query, stems, objects, classes, attributes, sources = [], evaluate, onApply, onCancel, disabled = false }: Props) {
   const { t } = useTranslation();
   const statementRef = useRef<HTMLTextAreaElement>(null);
   const [statement, setStatement] = useState(() => queryToStatement(query));
@@ -606,11 +677,16 @@ export function SceneGroupQueryPanel({ query, stems, objects, classes, attribute
   const [selectedHistoryStatement, setSelectedHistoryStatement] = useState<string | null>(null);
   const [assistantFieldId, setAssistantFieldId] = useState('count');
 
+  const sourceFieldOptions = useMemo(
+    () => Array.from(new Set(sources.map(getBaseName).filter(Boolean))),
+    [sources],
+  );
   const fields = useMemo<QueryField[]>(() => [
     { id: 'count', label: t('rightPanel.sceneFilterAnnotationCount'), scope: 'scene', numeric: true },
     { id: 'name', label: t('rightPanel.sceneFilterSceneGroup'), scope: 'scene' },
     { id: 'class', label: t('sceneQuery.class'), scope: 'object', options: classes.map(item => item.name) },
     { id: 'shape', label: t('sceneQuery.shape'), scope: 'object', options: [...new Set(Array.from(objects.values()).flatMap(items => items.map(item => item.type)))] },
+    { id: 'source', label: t('sceneQuery.source', 'Source'), scope: 'object', options: sourceFieldOptions },
     { id: 'track', label: 'Track ID', scope: 'object' },
     { id: 'group', label: 'Group ID', scope: 'object' },
     { id: 'text', label: 'Text', scope: 'object' },
@@ -620,7 +696,7 @@ export function SceneGroupQueryPanel({ query, stems, objects, classes, attribute
       scope: 'object' as Scope,
       options: attribute.options,
     })),
-  ], [attributes, classes, objects, t]);
+  ], [attributes, classes, objects, sourceFieldOptions, t]);
 
   const assistantField = fields.find(field => field.id === assistantFieldId) ?? fields[0];
   const assistantOperators = assistantField?.numeric
@@ -672,10 +748,13 @@ export function SceneGroupQueryPanel({ query, stems, objects, classes, attribute
     { key: 'sceneFilterEmpty', statement: 'COUNT = 0' },
   ], []);
   const parsed = useMemo(() => parseQuery(statement), [statement]);
+  const evaluateScene = evaluate ?? ((candidate: QueryGroup, stem: string) => (
+    matchesQuery(candidate, stem, objects.get(stem) ?? [], attributes)
+  ));
   const preview = useMemo(() => {
     if (parsed.error) return null;
-    return stems.filter(stem => matchesQuery(parsed.query, stem, objects.get(stem) ?? [], attributes)).length;
-  }, [attributes, objects, parsed, stems]);
+    return stems.filter(stem => evaluateScene(parsed.query, stem)).length;
+  }, [evaluateScene, parsed, stems]);
   const normalizedStatement = statement.trim().replace(/\s+/g, ' ').toUpperCase();
   const activeQuick = quickQueries.find(item => item.statement === normalizedStatement);
 
@@ -683,7 +762,7 @@ export function SceneGroupQueryPanel({ query, stems, objects, classes, attribute
     const candidateParsed = parseQuery(candidate);
     if (candidateParsed.error) return { count: null, error: candidateParsed.error };
     return {
-      count: stems.filter(stem => matchesQuery(candidateParsed.query, stem, objects.get(stem) ?? [], attributes)).length,
+      count: stems.filter(stem => evaluateScene(candidateParsed.query, stem)).length,
       error: null,
     };
   };
@@ -730,7 +809,7 @@ export function SceneGroupQueryPanel({ query, stems, objects, classes, attribute
   const insertAssistantField = (field: QueryField) => {
     const token = field.id.startsWith('attr:')
       ? `ATTRIBUTE(${quote(field.id.slice(5))})`
-      : ({ count: 'COUNT', name: 'NAME', class: 'CLASS', shape: 'SHAPE', track: 'TRACK_ID', group: 'GROUP_ID', text: 'TEXT' } as Record<string, string>)[field.id];
+      : ({ count: 'COUNT', name: 'NAME', class: 'CLASS', shape: 'SHAPE', track: 'TRACK_ID', group: 'GROUP_ID', text: 'TEXT', source: 'SOURCE' } as Record<string, string>)[field.id];
     if (token) insertAtCursor(`${token} `);
   };
 

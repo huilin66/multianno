@@ -4,7 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { ProjectMetaContract } from '../config/contract';
 import { AI_ENV_DEFAULTS, VLM_ENV_DEFAULTS } from '../config/env';
 import { ensureUniqueAnnotationIds } from '../lib/annotationIds';
-import type { QueryGroup } from '../components/modules/annotation/SceneGroupQuery';
+import type { QueryGroup, SceneGroupMatchMode } from '../components/modules/annotation/SceneGroupQuery';
 
 // Match Windows Explorer-style ordering for scene names such as 1, 2, 10, 11.
 export const naturalStringCompare = new Intl.Collator(undefined, {
@@ -281,6 +281,8 @@ export interface AppState {
   sceneGroupQuery: QueryGroup;
   /** Label folders the applied scene group query is evaluated against. */
   sceneGroupQuerySources: string[];
+  /** `any` merges the selected sources, `all` requires every source to match. */
+  sceneGroupQueryMatchMode: SceneGroupMatchMode;
   stems: string[];
   stemMetadata: Record<string, StemMetadata>; 
   sceneGroups: Record<string, Record<string, string>>;
@@ -365,7 +367,7 @@ export interface AppState {
   clearViews: () => void;
   setWorkspacePath: (path: string | null) => void;
   setTaxonomyLabelSource: (path: string) => void;
-  setSceneGroupQuery: (query: QueryGroup, sources: string[]) => void;
+  setSceneGroupQuery: (query: QueryGroup, sources: string[], matchMode?: SceneGroupMatchMode) => void;
   clearSceneGroupQuery: () => void;
   setStems: (stems: string[]) => void;
   updateStemMetadata: (stem: string, data: Partial<StemMetadata>) => void;
@@ -442,6 +444,7 @@ export const useStore = create<AppState>()(
       labelFolders: [],
       sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
       sceneGroupQuerySources: [],
+      sceneGroupQueryMatchMode: 'any',
       stems: [],
       stemMetadata: {}, 
       sceneGroups: {},
@@ -597,6 +600,7 @@ export const useStore = create<AppState>()(
           taxonomyLabelSource: '',
           sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
           sceneGroupQuerySources: [],
+          sceneGroupQueryMatchMode: 'any',
           sceneGroups: meta.sceneGroups || {},
           taxonomyClasses: loadedTaxonomyClasses,
           classOrder: restoredClassOrder,
@@ -654,6 +658,7 @@ export const useStore = create<AppState>()(
         taxonomyLabelSource: '',
         sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
         sceneGroupQuerySources: [],
+        sceneGroupQueryMatchMode: 'any',
         labelFolders: [],
         stems: [],
         currentStem: null,      // 类型必须是 null 而不是 ''
@@ -728,10 +733,15 @@ export const useStore = create<AppState>()(
       clearViews: () => set({ views: [] }),
       setWorkspacePath: (path: string | null) => set({ workspacePath: path }),
       setTaxonomyLabelSource: (path) => set({ taxonomyLabelSource: path }),
-      setSceneGroupQuery: (query, sources) => set({ sceneGroupQuery: query, sceneGroupQuerySources: sources }),
+      setSceneGroupQuery: (query, sources, matchMode = 'any') => set({
+        sceneGroupQuery: query,
+        sceneGroupQuerySources: sources,
+        sceneGroupQueryMatchMode: matchMode,
+      }),
       clearSceneGroupQuery: () => set({
         sceneGroupQuery: EMPTY_SCENE_GROUP_QUERY,
         sceneGroupQuerySources: [],
+        sceneGroupQueryMatchMode: 'any',
       }),
       setStems: (stems) => set({ stems: [...stems].sort(naturalStringCompare) }),
       updateStemMetadata: (stem, data) => set((state) => ({

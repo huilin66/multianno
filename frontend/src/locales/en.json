@@ -1362,6 +1362,7 @@
   },
   "sceneQuery": {
     "title": "Scene Group Query",
+    "source": "Source",
     "quick": "Quick filters",
     "quickHint": "Click to generate a statement",
     "statement": "Query statement",
@@ -1893,6 +1894,8 @@
     "mainWorkspace": "Main Workspace",
     "querySourceNotice": "Evaluated on {{count}} label source(s)",
     "clearQuery": "Clear query",
+    "matchAnySource": "Any source",
+    "matchAllSources": "All sources",
     "reload": "Reload",
     "sceneGroupTable": "Table",
     "overviewHint": "Double-click a scene group to open it in the workspace.",
