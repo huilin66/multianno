@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Filter,
-  LayoutDashboard,
-  Loader2,
-  RefreshCw,
-  Search,
-  Table2,
-  X,
-} from 'lucide-react';
+import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { getFileContent } from '../../api/client';
@@ -655,19 +647,16 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
           <SideNavList>
             <SideNavItem
               label={t('sceneGroupManager.overview')}
-              icon={<LayoutDashboard className="h-4 w-4" />}
               active={activeTab === 'overview'}
               onClick={() => setActiveTab('overview')}
             />
             <SideNavItem
               label={t('sceneGroupManager.sceneGroupQuery')}
-              icon={<Filter className="h-4 w-4" />}
               active={activeTab === 'query'}
               onClick={() => setActiveTab('query')}
             />
             <SideNavItem
               label={t('sceneGroupManager.sceneGroupTable')}
-              icon={<Table2 className="h-4 w-4" />}
               active={activeTab === 'table'}
               onClick={() => setActiveTab('table')}
             />
