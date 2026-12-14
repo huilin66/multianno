@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Search, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
 import { DialogTitle } from '../ui/dialog';
+import { SceneGroupTable, type SceneGroupTableRow } from './SceneGroupTable';
 import { getFileContent } from '../../api/client';
 import { useStore, type Annotation } from '../../store/useStore';
 import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
@@ -115,18 +115,6 @@ const buildHistogram = (values: number[], maxBins = 8): HistogramBin[] => {
     }));
 };
 
-const formatValue = (value: unknown) => {
-  if (value === undefined || value === null || value === '') return '—';
-  if (typeof value === 'object') {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return String(value);
-    }
-  }
-  return String(value);
-};
-
 const readFirstMetaValue = (meta: ImageMetaRecord | null, keys: string[]) => {
   if (!meta) return undefined;
   for (const key of keys) {
@@ -150,14 +138,6 @@ function SummaryMetric({
       <div className="mt-1 font-mono text-lg font-semibold leading-5 text-neutral-900 dark:text-neutral-100">
         {value}
       </div>
-    </div>
-  );
-}
-
-function EmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-[180px] flex-1 items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-white/60 px-6 text-center text-xs text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900/40 dark:text-neutral-400">
-      {children}
     </div>
   );
 }
@@ -315,7 +295,6 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'query' | 'table'>(
     useStore.getState().sceneGroupQuery.children.length > 0 ? 'table' : 'overview',
   );
-  const [query, setQuery] = useState('');
   const [selectedStem, setSelectedStem] = useState<string | null>(currentStem || stems[0] || null);
   const [imageDataByStem, setImageDataByStem] = useState<Record<string, ImageFileData>>({});
   const [metadataLoading, setMetadataLoading] = useState(false);
@@ -471,24 +450,28 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     };
   }), [imageTableRows, stems, views.length]);
 
-  const filteredImageRows = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return imageTableRows.filter((row) => {
-      if (queryMatchedStems && !queryMatchedStems.has(row.sceneGroup)) return false;
-      if (!normalizedQuery) return true;
-      const data = imageDataByStem[row.imageStem];
-      const searchableText = [
-        row.sceneGroup,
-        row.imageName,
-        row.imageStem,
-        row.views.map((view) => `${view.viewLabel} ${view.bands.join(',')}`).join(' '),
-        data?.width,
-        data?.height,
-        ...(data?.metadata ? Object.values(data.metadata) : []),
-      ].map((value) => String(value ?? '')).join(' ').toLowerCase();
-      return searchableText.includes(normalizedQuery);
-    });
-  }, [imageDataByStem, imageTableRows, query, queryMatchedStems]);
+  const sceneGroupTableRows = useMemo<SceneGroupTableRow[]>(() => imageTableRows.map((row, index) => {
+    const data = imageDataByStem[row.imageStem];
+    const metadata = data?.metadata || null;
+    const asValue = (value: unknown) => (
+      value === undefined || value === null || value === '' ? undefined : value as string | number
+    );
+    return {
+      key: `${row.sceneGroup}-${row.imageName}-${index}`,
+      sceneGroup: row.sceneGroup,
+      imageName: row.imageName,
+      views: row.views
+        .map((view) => `${view.viewLabel}${view.bands.length > 0 ? ` [${view.bands.join(', ')}]` : ''}`)
+        .join(' | '),
+      width: asValue(data?.width),
+      height: asValue(data?.height),
+      latitude: asValue(readFirstMetaValue(metadata, ['latitude', 'lat'])),
+      longitude: asValue(readFirstMetaValue(metadata, ['longitude', 'lon', 'lng'])),
+      altitude: asValue(readFirstMetaValue(metadata, ['altitude', 'gps_altitude', 'elevation', 'height'])),
+      heading: asValue(readFirstMetaValue(metadata, ['heading', 'yaw', 'course'])),
+      utc: asValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp'])),
+    };
+  }), [imageDataByStem, imageTableRows]);
 
   useEffect(() => {
     if (currentStem && stems.includes(currentStem)) {
@@ -778,20 +761,14 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
               </div>
             </div>
           ) : (
-            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
-              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 bg-white px-4 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="relative min-w-[220px] flex-1">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
-                  <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('sceneGroupManager.search')} className="h-8 pl-8 pr-8 text-xs" />
-                  {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200" title={t('sceneGroupManager.clearSearch')} aria-label={t('sceneGroupManager.clearSearch')}><X className="h-3.5 w-3.5" /></button>}
-                </div>
-                <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-                  {filteredImageRows.length}/{totalImages} {t('sceneGroupManager.images')}
-                </span>
-              </div>
-              <div className="min-h-0 flex-1 overflow-auto p-4 custom-scrollbar">
-                {filteredImageRows.length === 0 ? <EmptyState>{query || queryActive ? t('sceneGroupManager.noMatches') : t('sceneGroupManager.noImages')}</EmptyState> : <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[1240px] border-collapse text-left text-[11px]"><thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400"><tr><th className="whitespace-nowrap px-4 py-2.5 font-semibold">{t('sceneGroupManager.sceneGroup')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageName')}</th><th className="min-w-[190px] px-3 py-2.5 font-semibold">{t('sceneGroupManager.viewAndBands')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageWidth')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageHeight')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.latitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.longitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.altitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.heading')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.utc')}</th></tr></thead><tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">{filteredImageRows.map((row) => { const data = imageDataByStem[row.imageStem]; const metadata = data?.metadata || null; return <tr key={row.sceneGroup + '-' + row.imageName} onClick={() => setSelectedStem(row.sceneGroup)} onDoubleClick={() => openScene(row.sceneGroup)} className={selectedStem === row.sceneGroup ? 'cursor-pointer bg-blue-100/80 shadow-[inset_3px_0_0_#2563eb] transition-colors dark:bg-blue-950/50 dark:shadow-[inset_3px_0_0_#60a5fa]' : 'cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/20'} title={t('sceneGroupManager.tableRowHint')}><td className="max-w-[180px] truncate px-4 py-2 font-mono font-medium" title={row.sceneGroup}>{row.sceneGroup}</td><td className="max-w-[260px] truncate px-3 py-2 font-mono" title={row.imageName}>{row.imageName}</td><td className="px-3 py-2"><div className="space-y-1">{row.views.map((view) => <div key={view.viewId} className="whitespace-nowrap text-neutral-700 dark:text-neutral-200"><span>{view.viewLabel}</span><span className="ml-1 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">[{view.bands.length > 0 ? view.bands.join(', ') : '—'}]</span></div>)}</div></td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.width)}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.height)}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['latitude', 'lat']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['longitude', 'lon', 'lng']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['altitude', 'gps_altitude', 'elevation', 'height']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['heading', 'yaw', 'course']))}</td><td className="max-w-[210px] truncate px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300" title={formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}>{data?.error ? <span className="text-amber-600 dark:text-amber-300">{t('sceneGroupManager.loadFailed')}</span> : formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}</td></tr>; })}</tbody></table></div>}
-              </div>
+            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 p-4 dark:bg-neutral-950/30">
+              <SceneGroupTable
+                rows={sceneGroupTableRows}
+                matchedStems={queryMatchedStems}
+                selectedStem={selectedStem}
+                onSelectStem={setSelectedStem}
+                onOpenScene={openScene}
+              />
             </div>
           )}
         </main>
