@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { Loader2, Search, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { DialogTitle } from '../ui/dialog';
 import { getFileContent } from '../../api/client';
 import { useStore, type Annotation } from '../../store/useStore';
 import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
@@ -342,12 +343,6 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '')
   ));
 
-  const secondaryLabelFolderPaths = useMemo(
-    () => getSecondaryLabelFolderPaths(labelFolders, workspacePath),
-    [labelFolders, workspacePath],
-  );
-  const secondaryLabelFolderIndex = useLabelFoldersIndex(secondaryLabelFolderPaths, stems);
-
   // The Scene Group Query evaluates only the label folders picked in its
   // source scope, which supports one folder, switching folders, or a union of
   // several folders.
@@ -411,14 +406,11 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
       }
       stats.set(annotation.stem, existing);
     };
-    annotations.forEach(addAnnotation);
-    if (secondaryLabelFolderIndex.ready) {
-      secondaryLabelFolderIndex.objects?.forEach((folderAnnotations) => {
-        folderAnnotations.forEach(addAnnotation);
-      });
-    }
+    queryObjects.forEach((folderAnnotations) => {
+      folderAnnotations.forEach(addAnnotation);
+    });
     return stats;
-  }, [annotations, secondaryLabelFolderIndex.objects, secondaryLabelFolderIndex.ready]);
+  }, [queryObjects]);
 
   const imageTableRows = useMemo<SceneGroupImageRow[]>(() => {
     const rows = new Map<string, SceneGroupImageRow>();
@@ -642,6 +634,62 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+      <div className="shrink-0 border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 pr-14">
+          <DialogTitle className="shrink-0 text-base font-semibold tracking-tight">{t('menu.sceneGroupManager')}</DialogTitle>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l border-neutral-200 pl-3 dark:border-neutral-800">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            {t('sceneGroupManager.labelSources')} · {selectedSources.length}/{sourceOptions.length}
+          </span>
+          {sourceOptions.map((path) => {
+            const checked = selectedSources.some((source) => (
+              normalizeLabelFolderPath(source) === normalizeLabelFolderPath(path)
+            ));
+            const isMain = normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '');
+            return (
+              <button
+                key={path}
+                type="button"
+                title={path}
+                aria-pressed={checked}
+                onClick={() => toggleQuerySource(path)}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                  checked
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/30'
+                    : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                }`}
+              >
+                <span className="max-w-[220px] truncate">
+                  {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
+                </span>
+              </button>
+            );
+          })}
+          </div>
+          <div className="ml-auto flex items-center gap-3 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+            <span>{groupRows.length} {t('sceneGroupManager.groups')}</span>
+            <span>{totalImages} {t('sceneGroupManager.images')}</span>
+          </div>
+        </div>
+        {queryActive && (
+          <div className="flex items-center gap-2 border-t border-neutral-100 px-4 py-1.5 text-[10px] dark:border-neutral-800/60">
+            <span className="min-w-0 flex-1 truncate font-mono text-neutral-600 dark:text-neutral-300" title={queryToStatement(sceneGroupQuery)}>
+              {queryToStatement(sceneGroupQuery)}
+            </span>
+            <span className="shrink-0 font-mono text-neutral-500 dark:text-neutral-400">
+              {queryMatchedStems?.size ?? 0}/{stems.length}
+            </span>
+            <button
+              type="button"
+              onClick={clearSceneGroupQuery}
+              className="shrink-0 font-medium text-primary hover:underline"
+            >
+              {t('sceneGroupManager.clearQuery')}
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <SideNav width="tree">
           <SideNavList>
@@ -661,185 +709,60 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
               onClick={() => setActiveTab('table')}
             />
           </SideNavList>
-          <div className="shrink-0 border-t border-border p-3">
-            <div className="space-y-1 text-[10px]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">{t('sceneGroupManager.groups')}</span>
-                <span className="font-mono text-foreground">{groupRows.length}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">{t('sceneGroupManager.images')}</span>
-                <span className="font-mono text-foreground">{totalImages}</span>
-              </div>
-            </div>
-            {queryActive && (
-              <div className="mt-2 border-t border-border pt-2 text-[10px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate font-mono text-foreground" title={queryToStatement(sceneGroupQuery)}>
-                    {queryToStatement(sceneGroupQuery)}
-                  </span>
-                  <span className="shrink-0 font-mono text-muted-foreground">{queryMatchedStems?.size ?? 0}/{stems.length}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={clearSceneGroupQuery}
-                  className="mt-1 font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  {t('sceneGroupManager.clearQuery')}
-                </button>
-              </div>
-            )}
-          </div>
         </SideNav>
 
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
           {activeTab === 'overview' ? (
-            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
-              <div className="flex shrink-0 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.overview')}</h2>
-                </div>
-                <Button variant="ghost" size="xs" onClick={() => setActiveTab('table')}>
-                  {t('sceneGroupManager.sceneGroupTable')}
-                </Button>
+            <div className="h-full overflow-y-auto bg-neutral-100/50 p-4 custom-scrollbar dark:bg-neutral-950/30">
+              <div className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 md:grid-cols-4 md:divide-x md:divide-y-0">
+                <SummaryMetric label={t('sceneGroupManager.groups')} value={groupRows.length} />
+                <SummaryMetric label={t('sceneGroupManager.views')} value={views.length} />
+                <SummaryMetric label={t('sceneGroupManager.images')} value={totalImages} />
+                <SummaryMetric label={t('sceneGroupManager.withAnnotations')} value={groupsWithAnnotations} />
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
-                <div className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 md:grid-cols-4 md:divide-x md:divide-y-0">
-                  <SummaryMetric label={t('sceneGroupManager.groups')} value={groupRows.length} />
-                  <SummaryMetric label={t('sceneGroupManager.views')} value={views.length} />
-                  <SummaryMetric label={t('sceneGroupManager.images')} value={totalImages} />
-                  <SummaryMetric label={t('sceneGroupManager.withAnnotations')} value={groupsWithAnnotations} />
-                </div>
-                <section className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-[13px] font-semibold">{t('sceneGroupManager.shapeDistribution')}</h3>
-                  </div>
-                  <ImageShapeDistributionChart
-                    points={shapeChartData.points}
-                    widthHistogram={shapeChartData.widthHistogram}
-                    heightHistogram={shapeChartData.heightHistogram}
-                    unknownCount={shapeChartData.unknownCount}
-                    loading={metadataLoading}
-                    loadingLabel={t('sceneGroupManager.loading')}
-                    noDataLabel={t('sceneGroupManager.noShapeData')}
-                    scatterHint={t('sceneGroupManager.shapeScatterHint')}
-                    widthHistogramLabel={t('sceneGroupManager.widthHistogram')}
-                    heightHistogramLabel={t('sceneGroupManager.heightHistogram')}
-                    imagesLabel={t('sceneGroupManager.images')}
-                    unknownLabel={t('sceneGroupManager.unknownShape')}
-                  />
-                </section>
-              </div>
+              <section className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+                <h3 className="text-[13px] font-semibold">{t('sceneGroupManager.shapeDistribution')}</h3>
+                <ImageShapeDistributionChart
+                  points={shapeChartData.points}
+                  widthHistogram={shapeChartData.widthHistogram}
+                  heightHistogram={shapeChartData.heightHistogram}
+                  unknownCount={shapeChartData.unknownCount}
+                  loading={metadataLoading}
+                  loadingLabel={t('sceneGroupManager.loading')}
+                  noDataLabel={t('sceneGroupManager.noShapeData')}
+                  scatterHint={t('sceneGroupManager.shapeScatterHint')}
+                  widthHistogramLabel={t('sceneGroupManager.widthHistogram')}
+                  heightHistogramLabel={t('sceneGroupManager.heightHistogram')}
+                  imagesLabel={t('sceneGroupManager.images')}
+                  unknownLabel={t('sceneGroupManager.unknownShape')}
+                />
+              </section>
             </div>
           ) : activeTab === 'query' ? (
-            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
-              <div className="shrink-0 border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.sceneGroupQuery')}</h2>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                    {t('sceneGroupManager.labelSources')} · {selectedSources.length}/{sourceOptions.length}
-                  </span>
-                  {sourceOptions.map((path) => {
-                    const checked = selectedSources.some((source) => (
-                      normalizeLabelFolderPath(source) === normalizeLabelFolderPath(path)
-                    ));
-                    const isMain = normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '');
-                    return (
-                      <button
-                        key={path}
-                        type="button"
-                        title={path}
-                        aria-pressed={checked}
-                        onClick={() => toggleQuerySource(path)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                          checked
-                            ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/30'
-                            : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
-                        }`}
-                      >
-                        <span className="max-w-[220px] truncate">
-                          {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
-                <div className="rounded-lg border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
-                  {!queryLabelFolderIndex.ready && (
-                    <p className="mb-3 flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-300">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      {t('dataPreload.views.labelStatsLoading')}
-                      {queryIndexProgress.total > 0 && (
-                        <span className="font-mono">{queryIndexProgress.current}/{queryIndexProgress.total}</span>
-                      )}
-                    </p>
-                  )}
-                  <SceneGroupQueryPanel
-                    query={sceneGroupQuery}
-                    stems={stems}
-                    objects={queryObjects}
-                    classes={taxonomyClasses}
-                    attributes={taxonomyAttributes}
-                    onApply={applySceneGroupQuery}
-                    disabled={!queryLabelFolderIndex.ready}
-                  />
-                </div>
+            <div className="h-full overflow-y-auto bg-neutral-100/50 p-4 custom-scrollbar dark:bg-neutral-950/30">
+              <div className="rounded-lg border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
+                <SceneGroupQueryPanel
+                  query={sceneGroupQuery}
+                  stems={stems}
+                  objects={queryObjects}
+                  classes={taxonomyClasses}
+                  attributes={taxonomyAttributes}
+                  onApply={applySceneGroupQuery}
+                  disabled={!queryLabelFolderIndex.ready}
+                />
               </div>
             </div>
           ) : (
             <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-100/50 dark:bg-neutral-950/30">
-              <div className="shrink-0 border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold tracking-tight">{t('sceneGroupManager.sceneGroupTable')}</h2>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => void loadMetadata()}
-                      disabled={metadataLoading}
-                      title={t('sceneGroupManager.refreshMetadata')}
-                      aria-label={t('sceneGroupManager.refreshMetadata')}
-                    >
-                      <RefreshCw className={metadataLoading ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} />
-                    </Button>
-                  </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 bg-white px-4 py-2 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+                  <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('sceneGroupManager.search')} className="h-8 pl-8 pr-8 text-xs" />
+                  {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200" title={t('sceneGroupManager.clearSearch')} aria-label={t('sceneGroupManager.clearSearch')}><X className="h-3.5 w-3.5" /></button>}
                 </div>
-                {queryActive && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-blue-50/70 px-2 py-1 text-[10px] dark:bg-blue-500/10">
-                    <span className="min-w-0 flex-1 truncate font-mono text-blue-800 dark:text-blue-200" title={queryToStatement(sceneGroupQuery)}>
-                      {queryToStatement(sceneGroupQuery)}
-                    </span>
-                    <span className="shrink-0 font-mono text-blue-600 dark:text-blue-300">
-                      {queryMatchedStems?.size ?? 0}/{stems.length}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={clearSceneGroupQuery}
-                      className="inline-flex shrink-0 items-center gap-0.5 font-medium text-blue-700 hover:underline dark:text-blue-300"
-                    >
-                      {t('sceneGroupManager.clearQuery')}
-                    </button>
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[220px] flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
-                    <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('sceneGroupManager.search')} className="h-8 pl-8 pr-8 text-xs" />
-                    {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200" title={t('sceneGroupManager.clearSearch')} aria-label={t('sceneGroupManager.clearSearch')}><X className="h-3.5 w-3.5" /></button>}
-                  </div>
-                  <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-                    {filteredImageRows.length}/{totalImages} {t('sceneGroupManager.images')}
-                  </span>
-                </div>
-                {metadataLoading && metadataProgress.total > 0 && <p className="mt-2 flex items-center gap-2 text-[10px] text-neutral-500 dark:text-neutral-400"><Loader2 className="h-3.5 w-3.5 animate-spin" />{t('sceneGroupManager.loading')} <span className="font-mono">{metadataProgress.current}/{metadataProgress.total}</span></p>}
+                <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                  {filteredImageRows.length}/{totalImages} {t('sceneGroupManager.images')}
+                </span>
               </div>
               <div className="min-h-0 flex-1 overflow-auto p-4 custom-scrollbar">
                 {filteredImageRows.length === 0 ? <EmptyState>{query || queryActive ? t('sceneGroupManager.noMatches') : t('sceneGroupManager.noImages')}</EmptyState> : <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[1240px] border-collapse text-left text-[11px]"><thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400"><tr><th className="whitespace-nowrap px-4 py-2.5 font-semibold">{t('sceneGroupManager.sceneGroup')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageName')}</th><th className="min-w-[190px] px-3 py-2.5 font-semibold">{t('sceneGroupManager.viewAndBands')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageWidth')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.imageHeight')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.latitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.longitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.altitude')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.heading')}</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">{t('sceneGroupManager.utc')}</th></tr></thead><tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">{filteredImageRows.map((row) => { const data = imageDataByStem[row.imageStem]; const metadata = data?.metadata || null; return <tr key={row.sceneGroup + '-' + row.imageName} onClick={() => setSelectedStem(row.sceneGroup)} onDoubleClick={() => openScene(row.sceneGroup)} className={selectedStem === row.sceneGroup ? 'cursor-pointer bg-blue-100/80 shadow-[inset_3px_0_0_#2563eb] transition-colors dark:bg-blue-950/50 dark:shadow-[inset_3px_0_0_#60a5fa]' : 'cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/20'} title={t('sceneGroupManager.tableRowHint')}><td className="max-w-[180px] truncate px-4 py-2 font-mono font-medium" title={row.sceneGroup}>{row.sceneGroup}</td><td className="max-w-[260px] truncate px-3 py-2 font-mono" title={row.imageName}>{row.imageName}</td><td className="px-3 py-2"><div className="space-y-1">{row.views.map((view) => <div key={view.viewId} className="whitespace-nowrap text-neutral-700 dark:text-neutral-200"><span>{view.viewLabel}</span><span className="ml-1 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">[{view.bands.length > 0 ? view.bands.join(', ') : '—'}]</span></div>)}</div></td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.width)}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(data?.height)}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['latitude', 'lat']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['longitude', 'lon', 'lng']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['altitude', 'gps_altitude', 'elevation', 'height']))}</td><td className="px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300">{formatValue(readFirstMetaValue(metadata, ['heading', 'yaw', 'course']))}</td><td className="max-w-[210px] truncate px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300" title={formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}>{data?.error ? <span className="text-amber-600 dark:text-amber-300">{t('sceneGroupManager.loadFailed')}</span> : formatValue(readFirstMetaValue(metadata, ['utc_iso', 'utc', 'timestamp']))}</td></tr>; })}</tbody></table></div>}
@@ -847,6 +770,34 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
             </div>
           )}
         </main>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-neutral-200 bg-white px-4 py-2 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400" role="status" aria-live="polite">
+          {!queryLabelFolderIndex.ready ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span className="truncate">{t('dataPreload.views.labelStatsLoading')}</span>
+              {queryIndexProgress.total > 0 && (
+                <span className="shrink-0 font-mono">{queryIndexProgress.current}/{queryIndexProgress.total}</span>
+              )}
+            </>
+          ) : metadataLoading && metadataProgress.total > 0 ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span className="truncate">{t('sceneGroupManager.loading')}</span>
+              <span className="shrink-0 font-mono">{metadataProgress.current}/{metadataProgress.total}</span>
+            </>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="outline" size="sm" className="h-8" onClick={() => void loadMetadata()} disabled={metadataLoading}>
+            {t('sceneGroupManager.reload')}
+          </Button>
+          <Button size="sm" className="h-8" onClick={() => onClose?.()}>
+            {t('common.close')}
+          </Button>
+        </div>
       </div>
     </div>
   );

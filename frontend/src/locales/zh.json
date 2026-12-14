@@ -1893,6 +1893,7 @@
     "mainWorkspace": "主工作区",
     "querySourceNotice": "基于 {{count}} 个标签源",
     "clearQuery": "清除查询",
+    "reload": "重新加载",
     "sceneGroupTable": "场景组表",
     "overviewHint": "双击场景组即可在主工作区打开。",
     "shapeDistribution": "图像尺寸分布",

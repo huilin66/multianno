@@ -1893,6 +1893,7 @@
     "mainWorkspace": "Main Workspace",
     "querySourceNotice": "Evaluated on {{count}} label source(s)",
     "clearQuery": "Clear query",
+    "reload": "Reload",
     "sceneGroupTable": "Scene Group Table",
     "overviewHint": "Double-click a scene group to open it in the workspace.",
     "shapeDistribution": "Image Shape Distribution",
