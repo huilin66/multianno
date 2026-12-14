@@ -46,8 +46,6 @@ interface ImageFileData {
 interface SceneGroupRow {
   stem: string;
   imageCount: number;
-  objectCount: number;
-  trackCount: number;
   viewCount: number;
 }
 
@@ -346,9 +344,10 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   // The Scene Group Query evaluates only the label folders picked in its
   // source scope, which supports one folder, switching folders, or a union of
   // several folders.
+  const annotationScopeActive = activeTab === 'query' || sceneGroupQuery.children.length > 0;
   const querySecondaryPaths = useMemo(
-    () => getSecondaryLabelFolderPaths(selectedSources, workspacePath),
-    [selectedSources, workspacePath],
+    () => (annotationScopeActive ? getSecondaryLabelFolderPaths(selectedSources, workspacePath) : []),
+    [annotationScopeActive, selectedSources, workspacePath],
   );
   const queryLabelFolderIndex = useLabelFoldersIndex(querySecondaryPaths, stems, (current, total) => {
     queryIndexProgressTickRef.current += 1;
@@ -358,7 +357,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   const queryObjects = useMemo<ReadonlyMap<string, Annotation[]>>(() => {
     if (!queryLabelFolderIndex.ready) return EMPTY_OBJECT_INDEX;
     const merged = new Map<string, Annotation[]>();
-    if (queryIncludesMain) {
+    if (annotationScopeActive && queryIncludesMain) {
       annotations.forEach((annotation) => {
         const current = merged.get(annotation.stem) || [];
         current.push(annotation);
@@ -369,7 +368,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
       merged.set(stem, [...(merged.get(stem) || []), ...folderAnnotations]);
     });
     return merged;
-  }, [annotations, queryIncludesMain, queryLabelFolderIndex.objects, queryLabelFolderIndex.ready]);
+  }, [annotationScopeActive, annotations, queryIncludesMain, queryLabelFolderIndex.objects, queryLabelFolderIndex.ready]);
   const queryActive = sceneGroupQuery.children.length > 0;
   const queryMatchedStems = useMemo(() => {
     if (!queryActive) return null;
@@ -395,22 +394,6 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
     setSceneGroupQuery(nextQuery, selectedSources);
     setActiveTab('table');
   };
-
-  const annotationStatsByStem = useMemo(() => {
-    const stats = new Map<string, { objects: number; tracks: Set<string> }>();
-    const addAnnotation = (annotation: typeof annotations[number]) => {
-      const existing = stats.get(annotation.stem) || { objects: 0, tracks: new Set<string>() };
-      existing.objects += 1;
-      if (annotation.track_id !== undefined && annotation.track_id !== null && String(annotation.track_id).trim()) {
-        existing.tracks.add(String(annotation.track_id));
-      }
-      stats.set(annotation.stem, existing);
-    };
-    queryObjects.forEach((folderAnnotations) => {
-      folderAnnotations.forEach(addAnnotation);
-    });
-    return stats;
-  }, [queryObjects]);
 
   const imageTableRows = useMemo<SceneGroupImageRow[]>(() => {
     const rows = new Map<string, SceneGroupImageRow>();
@@ -467,16 +450,13 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   }, [folders, sceneGroups, stems, t, views]);
 
   const groupRows = useMemo<SceneGroupRow[]>(() => stems.map((stem) => {
-    const stats = annotationStatsByStem.get(stem);
     const groupImages = imageTableRows.filter((row) => row.sceneGroup === stem);
     return {
       stem,
       imageCount: groupImages.length,
-      objectCount: stats?.objects || 0,
-      trackCount: stats?.tracks.size || 0,
       viewCount: views.length || new Set(groupImages.flatMap((row) => row.views.map((view) => view.viewId))).size,
     };
-  }), [annotationStatsByStem, imageTableRows, stems, views.length]);
+  }), [imageTableRows, stems, views.length]);
 
   const filteredImageRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -582,7 +562,6 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
   }, [loadMetadata]);
 
   const totalImages = imageTableRows.length;
-  const groupsWithAnnotations = groupRows.filter((row) => row.objectCount > 0).length;
   const metadataCount = (Object.values(imageDataByStem) as ImageFileData[])
     .filter((data) => Boolean(data.metadata)).length;
   const metadataTargetCount = new Set(imageTableRows.map((row) => row.imageStem)).size;
@@ -634,60 +613,14 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <div className="shrink-0 border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 pr-14">
+      <div className="shrink-0 border-b border-neutral-200 bg-white px-4 py-2.5 pr-14 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <DialogTitle className="shrink-0 text-base font-semibold tracking-tight">{t('menu.sceneGroupManager')}</DialogTitle>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l border-neutral-200 pl-3 dark:border-neutral-800">
-          <span className="text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {t('sceneGroupManager.labelSources')} · {selectedSources.length}/{sourceOptions.length}
-          </span>
-          {sourceOptions.map((path) => {
-            const checked = selectedSources.some((source) => (
-              normalizeLabelFolderPath(source) === normalizeLabelFolderPath(path)
-            ));
-            const isMain = normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '');
-            return (
-              <button
-                key={path}
-                type="button"
-                title={path}
-                aria-pressed={checked}
-                onClick={() => toggleQuerySource(path)}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                  checked
-                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/30'
-                    : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
-                }`}
-              >
-                <span className="max-w-[220px] truncate">
-                  {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
-                </span>
-              </button>
-            );
-          })}
-          </div>
           <div className="ml-auto flex items-center gap-3 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
             <span>{groupRows.length} {t('sceneGroupManager.groups')}</span>
             <span>{totalImages} {t('sceneGroupManager.images')}</span>
           </div>
         </div>
-        {queryActive && (
-          <div className="flex items-center gap-2 border-t border-neutral-100 px-4 py-1.5 text-[10px] dark:border-neutral-800/60">
-            <span className="min-w-0 flex-1 truncate font-mono text-neutral-600 dark:text-neutral-300" title={queryToStatement(sceneGroupQuery)}>
-              {queryToStatement(sceneGroupQuery)}
-            </span>
-            <span className="shrink-0 font-mono text-neutral-500 dark:text-neutral-400">
-              {queryMatchedStems?.size ?? 0}/{stems.length}
-            </span>
-            <button
-              type="button"
-              onClick={clearSceneGroupQuery}
-              className="shrink-0 font-medium text-primary hover:underline"
-            >
-              {t('sceneGroupManager.clearQuery')}
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -702,6 +635,7 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
               label={t('sceneGroupManager.sceneGroupQuery')}
               active={activeTab === 'query'}
               onClick={() => setActiveTab('query')}
+              trailing={queryActive ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : undefined}
             />
             <SideNavItem
               label={t('sceneGroupManager.sceneGroupTable')}
@@ -714,11 +648,10 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
           {activeTab === 'overview' ? (
             <div className="h-full overflow-y-auto bg-neutral-100/50 p-4 custom-scrollbar dark:bg-neutral-950/30">
-              <div className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 md:grid-cols-4 md:divide-x md:divide-y-0">
+              <div className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 md:grid-cols-3 md:divide-x md:divide-y-0">
                 <SummaryMetric label={t('sceneGroupManager.groups')} value={groupRows.length} />
                 <SummaryMetric label={t('sceneGroupManager.views')} value={views.length} />
                 <SummaryMetric label={t('sceneGroupManager.images')} value={totalImages} />
-                <SummaryMetric label={t('sceneGroupManager.withAnnotations')} value={groupsWithAnnotations} />
               </div>
               <section className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
                 <h3 className="text-[13px] font-semibold">{t('sceneGroupManager.shapeDistribution')}</h3>
@@ -740,6 +673,54 @@ export function SceneGroupManager({ onClose }: SceneGroupManagerProps) {
             </div>
           ) : activeTab === 'query' ? (
             <div className="h-full overflow-y-auto bg-neutral-100/50 p-4 custom-scrollbar dark:bg-neutral-950/30">
+              <section className="mb-3 rounded-lg border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    {t('sceneGroupManager.labelSources')} · {selectedSources.length}/{sourceOptions.length}
+                  </span>
+                  {sourceOptions.map((path) => {
+                    const checked = selectedSources.some((source) => (
+                      normalizeLabelFolderPath(source) === normalizeLabelFolderPath(path)
+                    ));
+                    const isMain = normalizeLabelFolderPath(path) === normalizeLabelFolderPath(workspacePath || '');
+                    return (
+                      <button
+                        key={path}
+                        type="button"
+                        title={path}
+                        aria-pressed={checked}
+                        onClick={() => toggleQuerySource(path)}
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          checked
+                            ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/30'
+                            : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                        }`}
+                      >
+                        <span className="max-w-[220px] truncate">
+                          {isMain ? t('sceneGroupManager.mainWorkspace') : getBaseName(path)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {queryActive && (
+                  <div className="mt-2 flex items-center gap-2 border-t border-neutral-100 pt-2 text-[10px] dark:border-neutral-800/60">
+                    <span className="min-w-0 flex-1 truncate font-mono text-neutral-600 dark:text-neutral-300" title={queryToStatement(sceneGroupQuery)}>
+                      {queryToStatement(sceneGroupQuery)}
+                    </span>
+                    <span className="shrink-0 font-mono text-neutral-500 dark:text-neutral-400">
+                      {queryMatchedStems?.size ?? 0}/{stems.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearSceneGroupQuery}
+                      className="shrink-0 font-medium text-primary hover:underline"
+                    >
+                      {t('sceneGroupManager.clearQuery')}
+                    </button>
+                  </div>
+                )}
+              </section>
               <div className="rounded-lg border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
                 <SceneGroupQueryPanel
                   query={sceneGroupQuery}
