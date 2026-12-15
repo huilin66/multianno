@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 
 import { useStore, type Annotation } from '../../store/useStore';
-import { SideNav, SideNavFooter, SideNavItem, SideNavList } from '../layout/SideNav';
 import { saveAnnotation, saveProjectMeta } from '../../api/client';
 import { readStemAnnotations } from '../../lib/annotationUtils';
 import { findTopmostAnnotationAtPoint } from '../../lib/annotationHitTest';
@@ -180,7 +179,6 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
   const mainHeight = Number(mainFolder?.metadata?.height) || 1024;
 
   const [phase, setPhase] = useState<Phase>('setup');
-  const [setupStep, setSetupStep] = useState<'sources' | 'matching' | 'output'>('sources');
   const [selectedSources, setSelectedSources] = useState<string[]>(() => candidateSources.slice(0, 2));
   const [defaultSourceId, setDefaultSourceId] = useState(() => candidateSources[0] || '');
   const [iouThreshold, setIouThreshold] = useState(0.5);
@@ -728,31 +726,8 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
   // ---------------------------------------------------------------- render
   if (phase !== 'review') {
-    const stepIds = ['sources', 'matching', 'output'] as const;
-    const stepIndex = Math.max(0, stepIds.indexOf(setupStep));
-    const steps = [
-      {
-        id: 'sources' as const,
-        label: t('annotationComparison.steps.sources', 'Label sources'),
-        done: selectedSources.length >= 2,
-        required: true,
-      },
-      {
-        id: 'matching' as const,
-        label: t('annotationComparison.steps.matching', 'Matching'),
-        done: selectedSources.length >= 2,
-        required: false,
-      },
-      {
-        id: 'output' as const,
-        label: t('annotationComparison.steps.output', 'Output'),
-        done: Boolean(outputRoot.trim()),
-        required: true,
-      },
-    ];
-    const goToStep = (index: number) => setSetupStep(stepIds[Math.min(stepIds.length - 1, Math.max(0, index))]);
     const isScanning = phase === 'scanning';
-    const title = steps[stepIndex].label;
+    const canStart = selectedSources.length >= 2 && Boolean(outputRoot.trim()) && stems.length > 0;
 
     return (
       <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
@@ -761,198 +736,197 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
             {t('menu.annotationComparison', 'Annotation Comparison')}
           </DialogTitle>
         </header>
-        <div className="flex min-h-0 flex-1">
-          <SideNav>
-            <SideNavList>
-              {steps.map((step, index) => {
-                const active = phase === 'setup' && step.id === setupStep;
-                const done = step.done;
-                return (
-                  <SideNavItem
-                    key={step.id}
-                    step={index + 1}
-                    label={step.label}
-                    active={active}
-                    disabled={isScanning}
-                    status={active ? 'current' : done ? 'done' : step.required ? 'required' : 'pending'}
-                    onClick={() => goToStep(index)}
-                  />
-                );
-              })}
-            </SideNavList>
-            <SideNavFooter className="text-[10px] text-muted-foreground">
-              <span className="tabular-nums">{selectedSources.length}</span> {t('annotationComparison.sourcesCount', 'sources')}
-              {' · '}
-              <span className="tabular-nums">{stems.length}</span> {t('annotationComparison.scenesCount', 'scenes')}
-            </SideNavFooter>
-          </SideNav>
 
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-              <div className="max-w-2xl space-y-5">
-                <div>
-                  <h3 className="text-sm font-bold">{title}</h3>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 custom-scrollbar">
+          <div className="mx-auto max-w-4xl space-y-4">
+            <section className={`rounded-xl border border-border bg-card p-4 ${isScanning ? 'pointer-events-none opacity-60' : ''}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">1</span>
+                  <h3 className="text-sm font-semibold">{t('annotationComparison.steps.sources', 'Label sources')}</h3>
                 </div>
+                <span className="text-[10px] text-muted-foreground">
+                  {selectedSources.length} {t('annotationComparison.sourcesCount', 'sources')}
+                </span>
+              </div>
 
-                {phase === 'setup' && setupStep === 'sources' && (
-                  <div className="space-y-2">
-                    {candidateSources.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-                        {t('annotationComparison.noSources', 'No label folders configured. Add them in View Setting first.')}
-                      </div>
-                    ) : candidateSources.map((path) => {
-                      const checked = selectedSources.includes(path);
-                      return (
-                        <label
-                          key={path}
-                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
-                            checked ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/40'
-                          }`}
-                        >
-                          <input type="checkbox" checked={checked} onChange={() => toggleSource(path)} />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                              <span className="truncate text-xs font-semibold">{basename(path)}</span>
-                              {checked && path === defaultSourceId && (
-                                <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
-                                  {t('annotationComparison.defaultBadge', 'default')}
-                                </span>
-                              )}
-                            </span>
-                            <span className="block truncate font-mono text-[10px] text-muted-foreground" title={path}>{path}</span>
+              {candidateSources.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
+                  {t('annotationComparison.noSources', 'No label folders configured. Add them in View Setting first.')}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {candidateSources.map((path) => {
+                    const checked = selectedSources.includes(path);
+                    return (
+                      <label
+                        key={path}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
+                          checked ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/40'
+                        }`}
+                      >
+                        <input type="checkbox" checked={checked} onChange={() => toggleSource(path)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate text-xs font-semibold">{basename(path)}</span>
+                            {checked && path === defaultSourceId && (
+                              <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                                {t('annotationComparison.defaultBadge', 'default')}
+                              </span>
+                            )}
                           </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+                          <span className="block truncate font-mono text-[10px] text-muted-foreground" title={path}>{path}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              {candidateSources.length > 0 && selectedSources.length < 2 && (
+                <p className="mt-2 text-[10px] text-amber-600 dark:text-amber-300">
+                  {t('annotationComparison.needTwoSources', 'Select at least two label folders.')}
+                </p>
+              )}
+            </section>
 
-                {phase === 'setup' && setupStep === 'matching' && (
-                  <div className="space-y-5">
-                    <div className="space-y-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {t('annotationComparison.defaultSource', 'Default source')}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedSources.map((path) => {
-                          const active = path === defaultSourceId;
-                          return (
-                            <button
-                              key={path}
-                              type="button"
-                              onClick={() => setDefaultSourceId(path)}
-                              className={`h-8 rounded-md border px-3 text-xs font-semibold transition-colors ${
-                                active
-                                  ? 'border-primary bg-primary text-primary-foreground'
-                                  : 'border-border text-muted-foreground hover:bg-muted'
-                              }`}
-                            >
-                              {basename(path)}
-                            </button>
-                          );
-                        })}
-                      </div>
+            <section className={`rounded-xl border border-border bg-card p-4 ${isScanning ? 'pointer-events-none opacity-60' : ''}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">2</span>
+                  <h3 className="text-sm font-semibold">{t('annotationComparison.steps.matching', 'Matching')}</h3>
+                </div>
+                <span className="text-[10px] text-muted-foreground">{t('annotationComparison.optional', 'Optional')}</span>
+              </div>
+
+              {selectedSources.length < 2 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('annotationComparison.needTwoSources', 'Select at least two label folders.')}
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {t('annotationComparison.defaultSource', 'Default source')}
                     </div>
-                    <div className="space-y-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {t('annotationComparison.iou', 'Match IoU threshold')}
-                      </div>
-                      <Input
-                        type="number"
-                        min={0.1}
-                        max={0.95}
-                        step={0.05}
-                        value={iouThreshold}
-                        onChange={(event) => setIouThreshold(Math.min(0.95, Math.max(0.1, Number(event.target.value) || 0.5)))}
-                        className="h-8 w-[220px] text-xs"
-                      />
+                    <div className="flex flex-wrap gap-2">
+                      {selectedSources.map((path) => {
+                        const active = path === defaultSourceId;
+                        return (
+                          <button
+                            key={path}
+                            type="button"
+                            onClick={() => setDefaultSourceId(path)}
+                            className={`h-8 rounded-md border px-3 text-xs font-semibold transition-colors ${
+                              active
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border text-muted-foreground hover:bg-muted'
+                            }`}
+                          >
+                            {basename(path)}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                )}
-
-                {phase === 'setup' && setupStep === 'output' && (
-                  <div className="space-y-4">
-                    <div className="space-y-1.5">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {t('annotationComparison.outputRoot', 'Output root')}
-                      </div>
-                      <div className="relative">
-                        <Input
-                          value={outputRoot}
-                          onChange={(event) => setOutputRoot(event.target.value)}
-                          placeholder={t('annotationComparison.outputPlaceholder', 'Choose where comparison runs are written...')}
-                          className="h-8 pr-9 font-mono text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setOutputExplorerOpen(true)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                          aria-label={t('annotationComparison.chooseOutput', 'Choose output folder')}
-                        >
-                          <FolderOpen size={14} />
-                        </button>
-                      </div>
+                  <div className="space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {t('annotationComparison.iou', 'Match IoU threshold')}
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/20 p-3">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {t('annotationComparison.runStructure', 'Run structure')}
-                      </div>
-                      <pre className="mt-2 font-mono text-[10px] leading-5 text-muted-foreground">{`run_YYYYMMDD_HHMMSS/
+                    <Input
+                      type="number"
+                      min={0.1}
+                      max={0.95}
+                      step={0.05}
+                      value={iouThreshold}
+                      onChange={(event) => setIouThreshold(Math.min(0.95, Math.max(0.1, Number(event.target.value) || 0.5)))}
+                      className="h-8 w-[220px] text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className={`rounded-xl border border-border bg-card p-4 ${isScanning ? 'pointer-events-none opacity-60' : ''}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">3</span>
+                  <h3 className="text-sm font-semibold">{t('annotationComparison.steps.output', 'Output')}</h3>
+                </div>
+                <span className={`text-[10px] ${outputRoot.trim() ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-300'}`}>
+                  {outputRoot.trim() ? basename(outputRoot.trim()) : t('annotationComparison.required', 'Required')}
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {t('annotationComparison.outputRoot', 'Output root')}
+                  </div>
+                  <div className="relative">
+                    <Input
+                      value={outputRoot}
+                      onChange={(event) => setOutputRoot(event.target.value)}
+                      placeholder={t('annotationComparison.outputPlaceholder', 'Choose where comparison runs are written...')}
+                      className="h-8 pr-9 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setOutputExplorerOpen(true)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={t('annotationComparison.chooseOutput', 'Choose output folder')}
+                    >
+                      <FolderOpen size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/20 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {t('annotationComparison.runStructure', 'Run structure')}
+                  </div>
+                  <pre className="mt-2 font-mono text-[10px] leading-5 text-muted-foreground">{`run_YYYYMMDD_HHMMSS/
   labels/<stem>.json
   meta.json
   review_state.json`}</pre>
-                    </div>
-                  </div>
+                </div>
+                {!outputRoot.trim() && (
+                  <p className="text-[10px] text-amber-600 dark:text-amber-300">
+                    {t('annotationComparison.needOutput', 'Choose an output root.')}
+                  </p>
                 )}
               </div>
-            </div>
-
-            <footer className="flex shrink-0 items-center gap-3 border-t border-border px-4 py-2.5">
-              {isScanning ? (
-                <>
-                  <OperationProgress
-                    stageIndex={1}
-                    stageCount={1}
-                    stageLabel={t('common.stage')}
-                    stageName={t('annotationComparison.scanningTitle', 'Scanning and linking objects')}
-                    current={scanProgress.done}
-                    total={scanProgress.total}
-                    operationKey="annotation-comparison-scan"
-                    className="min-w-0 flex-1"
-                  />
-                  <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
-                    {t('common.cancel')}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <span className="flex-1" />
-                  <Button size="sm" variant="outline" onClick={onClose}>
-                    {t('common.cancel')}
-                  </Button>
-                  {stepIndex < stepIds.length - 1 && (
-                    <Button
-                      size="sm"
-                      onClick={() => goToStep(stepIndex + 1)}
-                      disabled={stepIds[stepIndex] === 'sources' && selectedSources.length < 2}
-                    >
-                      {t('annotationComparison.continue', 'Continue')}
-                    </Button>
-                  )}
-                  {stepIndex === stepIds.length - 1 && (
-                    <Button
-                      size="sm"
-                      onClick={() => void handleScan()}
-                      disabled={selectedSources.length < 2 || stems.length === 0}
-                    >
-                      {t('common.confirm')}
-                    </Button>
-                  )}
-                </>
-              )}
-            </footer>
+            </section>
           </div>
         </div>
+
+        <footer className="flex shrink-0 items-center gap-3 border-t border-border px-4 py-2.5">
+          {isScanning ? (
+            <>
+              <OperationProgress
+                stageIndex={1}
+                stageCount={1}
+                stageLabel={t('common.stage')}
+                stageName={t('annotationComparison.scanningTitle', 'Scanning and linking objects')}
+                current={scanProgress.done}
+                total={scanProgress.total}
+                operationKey="annotation-comparison-scan"
+                className="min-w-0 flex-1"
+              />
+              <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
+                {t('common.cancel')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="flex-1" />
+              <Button size="sm" variant="outline" onClick={onClose}>
+                {t('common.cancel')}
+              </Button>
+              <Button size="sm" onClick={() => void handleScan()} disabled={!canStart}>
+                {t('annotationComparison.start', 'Start comparison')}
+              </Button>
+            </>
+          )}
+        </footer>
 
         <FileExplorerDialog
           open={outputExplorerOpen}
