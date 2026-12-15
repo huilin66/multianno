@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  ChevronsDown,
+  ChevronsUp,
   ChevronsUpDown,
+  Eye,
+  EyeOff,
+  GripVertical,
   RotateCcw,
   Search,
   Settings2,
   X,
 } from 'lucide-react';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
@@ -72,6 +77,32 @@ const COLUMNS: SceneGroupTableColumn[] = [
 const DEFAULT_COLUMN_ORDER = COLUMNS.map((column) => column.key);
 const NUMERIC_COLUMNS = new Set(COLUMNS.filter((column) => column.numeric).map((column) => column.key));
 
+const DEFAULT_COLUMN_WIDTHS: Record<SceneGroupTableColumnKey, number> = {
+  sceneGroup: 220,
+  imageName: 260,
+  views: 240,
+  width: 110,
+  height: 110,
+  latitude: 120,
+  longitude: 120,
+  altitude: 120,
+  heading: 120,
+  utc: 200,
+};
+
+const MIN_COLUMN_WIDTHS: Record<SceneGroupTableColumnKey, number> = {
+  sceneGroup: 160,
+  imageName: 160,
+  views: 180,
+  width: 88,
+  height: 88,
+  latitude: 96,
+  longitude: 96,
+  altitude: 96,
+  heading: 96,
+  utc: 150,
+};
+
 const cellText = (value: string | number | undefined) => (
   value === undefined || value === null || value === '' ? '—' : String(value)
 );
@@ -97,9 +128,19 @@ export function SceneGroupTable({
   const [sort, setSort] = useState<SortState | null>(null);
   const [columnOrder, setColumnOrder] = useState<SceneGroupTableColumnKey[]>(DEFAULT_COLUMN_ORDER);
   const [hiddenColumns, setHiddenColumns] = useState<Set<SceneGroupTableColumnKey>>(new Set());
+  const [columnWidths, setColumnWidths] = useState<Record<SceneGroupTableColumnKey, number>>(DEFAULT_COLUMN_WIDTHS);
+  const [widthDrafts, setWidthDrafts] = useState<Partial<Record<SceneGroupTableColumnKey, string>>>({});
   const [showFilters, setShowFilters] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
+  const [resizingColumn, setResizingColumn] = useState<SceneGroupTableColumnKey | null>(null);
   const [renderLimit, setRenderLimit] = useState(300);
+
+  const resizeRef = useRef<{
+    key: SceneGroupTableColumnKey;
+    startX: number;
+    startWidth: number;
+  } | null>(null);
+  const dragColumnRef = useRef<SceneGroupTableColumnKey | null>(null);
 
   const orderedColumns = useMemo(() => {
     const byKey = new Map(COLUMNS.map((column) => [column.key, column]));
@@ -111,6 +152,8 @@ export function SceneGroupTable({
     () => orderedColumns.filter((column) => !hiddenColumns.has(column.key)),
     [hiddenColumns, orderedColumns],
   );
+  const getColumnWidth = (key: SceneGroupTableColumnKey) => columnWidths[key] ?? DEFAULT_COLUMN_WIDTHS[key];
+  const tableWidth = visibleColumns.reduce((sum, column) => sum + getColumnWidth(column.key), 0);
   const activeFilters = useMemo(
     () => Object.entries(filters)
       .map(([key, value]) => [key as SceneGroupTableColumnKey, String(value ?? '').trim()] as const)
@@ -162,6 +205,40 @@ export function SceneGroupTable({
     setRenderLimit(300);
   }, [search, filters, sort, matchedStems]);
 
+  useEffect(() => {
+    if (!columnsOpen) return;
+    setWidthDrafts(Object.fromEntries(
+      orderedColumns.map((column) => [column.key, String(getColumnWidth(column.key))]),
+    ) as Partial<Record<SceneGroupTableColumnKey, string>>);
+    // Width drafts are refreshed only when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnsOpen]);
+
+  useEffect(() => {
+    const handleMove = (event: PointerEvent) => {
+      const resize = resizeRef.current;
+      if (!resize) return;
+      const nextWidth = Math.max(
+        MIN_COLUMN_WIDTHS[resize.key],
+        Math.round(resize.startWidth + event.clientX - resize.startX),
+      );
+      setColumnWidths((previous) => ({ ...previous, [resize.key]: nextWidth }));
+    };
+    const handleEnd = () => {
+      if (!resizeRef.current) return;
+      resizeRef.current = null;
+      setResizingColumn(null);
+      document.body.style.cursor = '';
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleEnd);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleEnd);
+      document.body.style.cursor = '';
+    };
+  }, []);
+
   const totalFiltered = sortedRows.length;
   const pageRows = sortedRows.slice(0, renderLimit);
   const hasConstraint = Boolean(search.trim()) || activeFilters.length > 0 || Boolean(matchedStems);
@@ -174,6 +251,21 @@ export function SceneGroupTable({
       }
       return { key, direction: 'asc' };
     });
+  };
+
+  const startColumnResize = (
+    event: ReactPointerEvent<HTMLSpanElement>,
+    key: SceneGroupTableColumnKey,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    resizeRef.current = {
+      key,
+      startX: event.clientX,
+      startWidth: getColumnWidth(key),
+    };
+    setResizingColumn(key);
+    document.body.style.cursor = 'col-resize';
   };
 
   const toggleColumn = (key: SceneGroupTableColumnKey) => {
@@ -198,11 +290,64 @@ export function SceneGroupTable({
     });
   };
 
-  const resetColumns = () => {
-    setColumnOrder(DEFAULT_COLUMN_ORDER);
-    setHiddenColumns(new Set());
+  const moveColumnToEdge = (key: SceneGroupTableColumnKey, edge: 'first' | 'last') => {
+    setColumnOrder((previous) => {
+      const index = previous.indexOf(key);
+      if (index < 0) return previous;
+      const next = [...previous];
+      next.splice(index, 1);
+      if (edge === 'first') next.unshift(key);
+      else next.push(key);
+      return next;
+    });
   };
 
+  const handleColumnDragStart = (
+    event: ReactDragEvent<HTMLDivElement>,
+    key: SceneGroupTableColumnKey,
+  ) => {
+    dragColumnRef.current = key;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', key);
+  };
+
+  const handleColumnDrop = (
+    event: ReactDragEvent<HTMLDivElement>,
+    targetKey: SceneGroupTableColumnKey,
+  ) => {
+    event.preventDefault();
+    const sourceKey = dragColumnRef.current
+      || (event.dataTransfer.getData('text/plain') as SceneGroupTableColumnKey);
+    dragColumnRef.current = null;
+    if (!sourceKey || sourceKey === targetKey) return;
+    setColumnOrder((previous) => {
+      const fromIndex = previous.indexOf(sourceKey);
+      const toIndex = previous.indexOf(targetKey);
+      if (fromIndex < 0 || toIndex < 0) return previous;
+      const next = [...previous];
+      next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, sourceKey);
+      return next;
+    });
+  };
+
+  const commitColumnWidth = (key: SceneGroupTableColumnKey) => {
+    const draft = widthDrafts[key] ?? String(getColumnWidth(key));
+    const parsed = Number(draft);
+    const nextWidth = Number.isFinite(parsed) && parsed > 0
+      ? Math.max(MIN_COLUMN_WIDTHS[key], Math.round(parsed))
+      : getColumnWidth(key);
+    setColumnWidths((previous) => ({ ...previous, [key]: nextWidth }));
+    setWidthDrafts((previous) => ({ ...previous, [key]: String(nextWidth) }));
+  };
+
+  const resetColumnOrder = () => setColumnOrder(DEFAULT_COLUMN_ORDER);
+  const resetColumnWidths = () => {
+    setColumnWidths(DEFAULT_COLUMN_WIDTHS);
+    setWidthDrafts(Object.fromEntries(
+      COLUMNS.map((column) => [column.key, String(DEFAULT_COLUMN_WIDTHS[column.key])]),
+    ) as Partial<Record<SceneGroupTableColumnKey, string>>);
+  };
   const clearFilters = () => {
     setSearch('');
     setFilters({});
@@ -275,8 +420,16 @@ export function SceneGroupTable({
                 : t('sceneGroupManager.noImages')}
             </div>
           ) : (
-            <table className="w-full min-w-[1240px] border-collapse text-left text-[11px]">
-              <thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400">
+            <table
+              className="table-fixed border-collapse text-left text-[11px]"
+              style={{ width: `${tableWidth}px`, minWidth: `${tableWidth}px` }}
+            >
+              <colgroup>
+                {visibleColumns.map((column) => (
+                  <col key={column.key} style={{ width: `${getColumnWidth(column.key)}px` }} />
+                ))}
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500 dark:bg-neutral-800/95 dark:text-neutral-400 [&_th]:relative">
                 <tr>
                   {visibleColumns.map((column) => {
                     const active = sort?.key === column.key;
@@ -297,6 +450,14 @@ export function SceneGroupTable({
                               : <ChevronDown className="h-3 w-3" />)
                             : <ChevronsUpDown className="h-3 w-3 opacity-30" />}
                         </button>
+                        <span
+                          onPointerDown={(event) => startColumnResize(event, column.key)}
+                          className={`absolute right-[-3px] top-0 z-20 h-full w-2 cursor-col-resize transition-colors ${
+                            resizingColumn === column.key ? 'bg-blue-500' : 'bg-transparent hover:bg-blue-400/60'
+                          }`}
+                          aria-label={t('sceneGroupManager.resizeColumn', 'Resize column')}
+                          title={t('sceneGroupManager.resizeColumn', 'Resize column')}
+                        />
                       </th>
                     );
                   })}
@@ -333,18 +494,19 @@ export function SceneGroupTable({
                     {visibleColumns.map((column) => {
                       const value = cellText(row[column.key]);
                       if (column.key === 'sceneGroup') {
-                        return <td key={column.key} className="max-w-[180px] truncate px-3 py-2 font-mono font-medium" title={value}>{value}</td>;
+                        return <td key={column.key} className="truncate px-3 py-2 font-mono font-medium" title={value}>{value}</td>;
                       }
                       if (column.key === 'imageName') {
-                        return <td key={column.key} className="max-w-[260px] truncate px-3 py-2 font-mono" title={value}>{value}</td>;
+                        return <td key={column.key} className="truncate px-3 py-2 font-mono" title={value}>{value}</td>;
                       }
                       if (column.key === 'views') {
-                        return <td key={column.key} className="min-w-[190px] px-3 py-2 text-neutral-700 dark:text-neutral-200">{value}</td>;
+                        return <td key={column.key} className="truncate px-3 py-2 text-neutral-700 dark:text-neutral-200" title={value}>{value}</td>;
                       }
                       return (
                         <td
                           key={column.key}
-                          className={`whitespace-nowrap px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300 ${column.numeric ? 'text-right' : ''}`}
+                          className={`truncate px-3 py-2 font-mono text-neutral-600 dark:text-neutral-300 ${column.numeric ? 'text-right' : ''}`}
+                          title={value}
                         >
                           {value}
                         </td>
@@ -370,14 +532,15 @@ export function SceneGroupTable({
       <Dialog open={columnsOpen} onOpenChange={setColumnsOpen}>
         <DialogContent
           className="max-w-none"
-          style={{ width: '520px', maxWidth: 'calc(100vw - 32px)' }}
+          style={{ width: '640px', maxWidth: 'calc(100vw - 32px)' }}
           disableBackdropBlur
         >
           <DialogHeader>
             <DialogTitle>{t('sceneGroupManager.columnOrder', 'Column order')}</DialogTitle>
           </DialogHeader>
-          <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+          <div className="mb-2 grid grid-cols-[minmax(0,1fr)_84px_auto_auto] items-center gap-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
             <span>{t('sceneGroupManager.column', 'Column')}</span>
+            <span>{t('sceneGroupManager.columnWidth', 'Width')}</span>
             <span>{t('sceneGroupManager.visible', 'Visible')}</span>
             <span>{t('sceneGroupManager.order', 'Order')}</span>
           </div>
@@ -385,29 +548,86 @@ export function SceneGroupTable({
             {orderedColumns.map((column) => {
               const hidden = hiddenColumns.has(column.key);
               const index = columnOrder.indexOf(column.key);
+              const movableColumns = orderedColumns.filter((item) => !hiddenColumns.has(item.key));
+              const movableIndex = movableColumns.findIndex((item) => item.key === column.key);
+              const canMove = !hidden && movableIndex >= 0;
+              const isFirst = !canMove || movableIndex === 0;
+              const isLast = !canMove || movableIndex === movableColumns.length - 1;
               return (
                 <div
                   key={column.key}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-lg border px-3 py-1.5 text-sm ${
+                  draggable={!hidden}
+                  onDragStart={hidden ? undefined : (event) => handleColumnDragStart(event, column.key)}
+                  onDragOver={hidden ? undefined : (event) => event.preventDefault()}
+                  onDrop={hidden ? undefined : (event) => handleColumnDrop(event, column.key)}
+                  className={`grid grid-cols-[minmax(0,1fr)_84px_auto_auto] items-center gap-3 rounded-lg border px-3 py-1.5 text-sm ${
                     hidden
                       ? 'border-dashed border-neutral-200 bg-neutral-50/70 text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-400'
-                      : 'border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900'
+                      : 'border-neutral-200 bg-white active:cursor-grabbing dark:border-neutral-700 dark:bg-neutral-900'
                   }`}
                 >
-                  <span className="truncate">{t(column.labelKey)}</span>
-                  <Checkbox
-                    checked={!hidden}
-                    onCheckedChange={() => toggleColumn(column.key)}
-                    aria-label={t(column.labelKey)}
-                  />
+                  <div className={`flex min-w-0 items-center gap-2 ${hidden ? '' : 'cursor-grab'}`}>
+                    <GripVertical className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                    <span className="truncate">{t(column.labelKey)}</span>
+                  </div>
                   <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      min={MIN_COLUMN_WIDTHS[column.key]}
+                      step="1"
+                      value={widthDrafts[column.key] ?? String(getColumnWidth(column.key))}
+                      onChange={(event) => setWidthDrafts((previous) => ({
+                        ...previous,
+                        [column.key]: event.target.value,
+                      }))}
+                      onBlur={() => commitColumnWidth(column.key)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          commitColumnWidth(column.key);
+                        }
+                      }}
+                      className="h-7 w-16 text-center text-xs"
+                      aria-label={`${t(column.labelKey)} ${t('sceneGroupManager.columnWidth', 'Width')}`}
+                    />
+                    <span className="text-[10px] text-neutral-400">px</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    onClick={() => toggleColumn(column.key)}
+                    title={hidden
+                      ? t('sceneGroupManager.showColumn', 'Show column')
+                      : t('sceneGroupManager.hideColumn', 'Hide column')}
+                    aria-label={hidden
+                      ? t('sceneGroupManager.showColumn', 'Show column')
+                      : t('sceneGroupManager.hideColumn', 'Hide column')}
+                  >
+                    {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </Button>
+                  <div className="flex items-center gap-0.5">
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       className="h-6 w-6 p-0"
-                      disabled={index <= 0}
+                      disabled={isFirst}
+                      onClick={() => moveColumnToEdge(column.key, 'first')}
+                      title={t('sceneGroupManager.moveColumnFirst', 'Move to first')}
+                      aria-label={t('sceneGroupManager.moveColumnFirst', 'Move to first')}
+                    >
+                      <ChevronsUp className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0"
+                      disabled={isFirst}
                       onClick={() => moveColumn(column.key, 'up')}
+                      title={t('sceneGroupManager.moveColumnUp', 'Move up')}
                       aria-label={t('sceneGroupManager.moveColumnUp', 'Move up')}
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
@@ -417,21 +637,43 @@ export function SceneGroupTable({
                       size="sm"
                       variant="ghost"
                       className="h-6 w-6 p-0"
-                      disabled={index >= orderedColumns.length - 1}
+                      disabled={isLast}
                       onClick={() => moveColumn(column.key, 'down')}
+                      title={t('sceneGroupManager.moveColumnDown', 'Move down')}
                       aria-label={t('sceneGroupManager.moveColumnDown', 'Move down')}
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0"
+                      disabled={isLast}
+                      onClick={() => moveColumnToEdge(column.key, 'last')}
+                      title={t('sceneGroupManager.moveColumnLast', 'Move to last')}
+                      aria-label={t('sceneGroupManager.moveColumnLast', 'Move to last')}
+                    >
+                      <ChevronsDown className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
               );
             })}
           </div>
-          <div className="flex justify-end pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={resetColumns}>
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {t('common.reset', 'Reset')}
+          <div className="flex justify-between gap-2 pt-3">
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={resetColumnOrder}>
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                {t('sceneGroupManager.resetColumnOrder', 'Reset order')}
+              </Button>
+              <Button type="button" variant="outline" onClick={resetColumnWidths}>
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                {t('sceneGroupManager.resetColumnWidths', 'Reset widths')}
+              </Button>
+            </div>
+            <Button type="button" onClick={() => setColumnsOpen(false)}>
+              {t('common.confirm', 'Confirm')}
             </Button>
           </div>
         </DialogContent>
