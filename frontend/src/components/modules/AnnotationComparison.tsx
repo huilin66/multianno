@@ -145,7 +145,7 @@ function ComparisonSectionHeader({
   );
 }
 
-export function AnnotationComparison({ onClose }: { onClose: () => void }) {
+export function AnnotationComparison({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
   const { t } = useTranslation();
 
   const stems = useStore((state) => state.stems);
@@ -731,11 +731,13 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
     return (
       <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-        <header className="flex shrink-0 items-center border-b border-border px-4 py-2.5 pr-12">
-          <DialogTitle className="text-sm font-bold">
-            {t('menu.annotationComparison', 'Annotation Comparison')}
-          </DialogTitle>
-        </header>
+        {!embedded && (
+          <header className="flex shrink-0 items-center border-b border-border px-4 py-2.5 pr-12">
+            <DialogTitle className="text-sm font-bold">
+              {t('menu.annotationComparison', 'Annotation Comparison')}
+            </DialogTitle>
+          </header>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-5 custom-scrollbar">
           <div className="mx-auto max-w-4xl space-y-4">
@@ -1005,11 +1007,13 @@ export function AnnotationComparison({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 pr-12">
-        <DialogTitle className="text-sm font-bold">
-          {t('menu.annotationComparison', 'Annotation Comparison')}
-        </DialogTitle>
-      </header>
+      {!embedded && (
+        <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 pr-12">
+          <DialogTitle className="text-sm font-bold">
+            {t('menu.annotationComparison', 'Annotation Comparison')}
+          </DialogTitle>
+        </header>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">

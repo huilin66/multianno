@@ -6,11 +6,13 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { FileExplorerDialog } from '../modals/FileExplorerDialog';
 import { PidAnswerAudit } from './PidAnswerAudit';
+import { AnnotationComparison } from './AnnotationComparison';
 import { SideNav, SideNavItem, SideNavList } from '../layout/SideNav';
 
-type AnnotationTool = 'cross-view-association';
+type AnnotationTool = 'cross-view-association' | 'annotation-comparison';
 
 const CROSS_VIEW_TOOL: AnnotationTool = 'cross-view-association';
+const ANNOTATION_COMPARISON_TOOL: AnnotationTool = 'annotation-comparison';
 const RECENT_ROOTS_KEY = 'multiAnno_recentAnnotationRoots';
 const MAX_RECENT_ROOTS = 3;
 
@@ -33,9 +35,15 @@ const readRecentRoots = () => {
   }
 };
 
-export function OtherAnnotation({ onClose }: { onClose: () => void }) {
+export function OtherAnnotation({
+  onClose,
+  initialTool = CROSS_VIEW_TOOL,
+}: {
+  onClose: () => void;
+  initialTool?: AnnotationTool;
+}) {
   const { t } = useTranslation();
-  const [activeTool, setActiveTool] = useState<AnnotationTool>(CROSS_VIEW_TOOL);
+  const [activeTool, setActiveTool] = useState<AnnotationTool>(initialTool);
   const [dataRoot, setDataRoot] = useState('');
   const [selectedRoot, setSelectedRoot] = useState('');
   const [recentRoots, setRecentRoots] = useState<string[]>([]);
@@ -111,13 +119,22 @@ export function OtherAnnotation({ onClose }: { onClose: () => void }) {
                 active={activeTool === CROSS_VIEW_TOOL}
                 onClick={() => setActiveTool(CROSS_VIEW_TOOL)}
               />
+              <SideNavItem
+                label={t('menu.annotationComparison', 'Annotation Comparison')}
+                active={activeTool === ANNOTATION_COMPARISON_TOOL}
+                onClick={() => setActiveTool(ANNOTATION_COMPARISON_TOOL)}
+              />
             </SideNavList>
           </SideNav>
         )}
       </div>
 
       <main className="min-w-0 flex-1 overflow-hidden">
-        {dataRoot && activeTool === CROSS_VIEW_TOOL ? (
+        {activeTool === ANNOTATION_COMPARISON_TOOL ? (
+          <div className="h-full min-h-0">
+            <AnnotationComparison onClose={onClose} embedded />
+          </div>
+        ) : dataRoot ? (
           <div key={dataRoot} className="h-full min-h-0">
             <PidAnswerAudit
               dataRoot={dataRoot}

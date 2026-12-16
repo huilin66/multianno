@@ -12,8 +12,7 @@ import {
   SceneGroupManager,
   DataExport,
   DataImport,
-  OtherAnnotation,
-  AnnotationComparison
+  OtherAnnotation
 } from './components/Modules';
 import { Button } from '@/components/ui/button';
 import {
@@ -743,6 +742,7 @@ export default function App() {
   const [drawingObjectEditorModalOpen, setDrawingObjectEditorModalOpen] = useState(false);
   const [aiSettingsModalOpen, setAiSettingsModalOpen] = useState(false);
   const [trackIdWindowOpen, setTrackIdWindowOpen] = useState(false);
+  const [otherAnnotationInitialTool, setOtherAnnotationInitialTool] = useState<'cross-view-association' | 'annotation-comparison'>('cross-view-association');
   const [trackIdMapOpen, setTrackIdMapOpen] = useState(false);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [isReloadingAll, setIsReloadingAll] = useState(false);
@@ -990,14 +990,18 @@ export default function App() {
                 <DropdownMenuItem onClick={() => setTrackIdWindowOpen(true)}>
                   <Route className="w-4 h-4 mr-2" /> {t('menu.trackIdAnnotation')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setActiveModule('pid_audit')}>
+                <DropdownMenuItem onClick={() => {
+                  setOtherAnnotationInitialTool('cross-view-association');
+                  setActiveModule('pid_audit');
+                }}>
                   <Target className="w-4 h-4 mr-2" /> {t('menu.pidAudit')}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => {
-                  void autoSave().then(
-                    () => setActiveModule('annotation_comparison'),
-                    () => setActiveModule('annotation_comparison'),
-                  );
+                  const openComparison = () => {
+                    setOtherAnnotationInitialTool('annotation-comparison');
+                    setActiveModule('pid_audit');
+                  };
+                  void autoSave().then(openComparison, openComparison);
                 }}>
                   <GitCompare className="w-4 h-4 mr-2" /> {t('menu.annotationComparison')}
                 </DropdownMenuItem>
@@ -1444,18 +1448,10 @@ export default function App() {
             <DialogTitle>{t('menu.pidAudit')}</DialogTitle>
           </DialogHeader>
           <div className="flex-grow overflow-hidden relative">
-            <OtherAnnotation onClose={() => setActiveModule('workspace')} />
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={activeModule === 'annotation_comparison'}
-        onOpenChange={(open) => !open && setActiveModule('workspace')}
-      >
-        <DialogContent className="max-w-[96vw] sm:max-w-[96vw] w-[96vw] h-[92vh] flex flex-col gap-0 p-0 border-border overflow-hidden">
-          <div className="flex-grow overflow-hidden relative">
-            <AnnotationComparison onClose={() => setActiveModule('workspace')} />
+            <OtherAnnotation
+              onClose={() => setActiveModule('workspace')}
+              initialTool={otherAnnotationInitialTool}
+            />
           </div>
         </DialogContent>
       </Dialog>
